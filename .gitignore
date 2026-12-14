@@ -1,0 +1,9 @@
+.dart_tool/
+.flutter-plugins*
+build/
+coverage/
+.idea/
+*.db
+*.sqlite*
+*.db-*
+*.part

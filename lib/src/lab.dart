@@ -1,0 +1,447 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:clock/clock.dart';
+import 'package:drift/drift.dart' show QueryRow, Variable;
+import 'package:path/path.dart' as path;
+import 'package:sqlite3/sqlite3.dart' show SqliteException;
+import 'package:synchronized/synchronized.dart';
+
+import 'database.dart' show LabDatabase;
+import 'domain.dart';
+import 'files.dart';
+
+part 'journal.dart';
+
+enum OperationStatus { pending, done, aborted }
+
+/// Deterministic boundaries used by fault tests, not analytics.
+enum Checkpoint {
+  journal,
+  staged,
+  renamed,
+  beforeCommit,
+  committed,
+  beforeCleanup,
+  removed,
+}
+
+typedef PrintInfo = ({String id, int ordinal, String note, String? albumId});
+
+final _random = Random.secure();
+String _id() => List.generate(
+  16,
+  (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+).join();
+
+/// One owner per private directory. Use a single isolate and await close().
+final class LocalLab {
+  LocalLab._(
+    this._db,
+    this._files,
+    this._clock,
+    this._boxSize,
+    this._checkpoint,
+    this._lease,
+    this._directory,
+  );
+  final LabDatabase _db;
+  final AssetFiles _files;
+  final Clock _clock;
+  final int _boxSize;
+  final void Function(Checkpoint)? _checkpoint;
+  final RandomAccessFile _lease;
+  final String _directory;
+  final _lock = Lock();
+  static final _owners = <String>{};
+  bool _closed = false;
+  bool _dirty = true;
+
+  /// [root] must be a persistent, app-private, backup-excluded directory.
+  static Future<LocalLab> open(
+    Directory root, {
+    Clock clock = const Clock(),
+    int boxSize = 10,
+    Future<int> Function()? availableBytes,
+    void Function(Checkpoint)? checkpoint,
+  }) async {
+    if (boxSize < 1) throw ArgumentError.value(boxSize);
+    await root.create(recursive: true);
+    final dir = await root.resolveSymbolicLinks();
+    if (!_owners.add(dir)) throw StateError('Already open');
+    RandomAccessFile? lease;
+    LabDatabase? db;
+    try {
+      lease = await File(path.join(dir, '.owner')).open(mode: FileMode.append);
+      await lease.lock(FileLock.exclusive);
+      db = LabDatabase(File(path.join(dir, 'lab.sqlite')));
+      final lab = LocalLab._(
+        db,
+        AssetFiles(Directory(dir), availableBytes: availableBytes),
+        clock,
+        boxSize,
+        checkpoint,
+        lease,
+        dir,
+      );
+      await lab._recover();
+      await lab._refreshAll();
+      return lab;
+    } catch (_) {
+      try {
+        await db?.close();
+      } finally {
+        await lease?.close();
+        _owners.remove(dir);
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> close() => _lock.synchronized(() async {
+    if (_closed) return;
+    _closed = true;
+    try {
+      await _db.close();
+    } finally {
+      await _lease.close();
+      _owners.remove(_directory);
+    }
+  });
+
+  Future<T> _run<T>(Future<T> Function() task) => _lock.synchronized(() async {
+    if (_closed) throw StateError('Closed');
+    if (_dirty) await _recover();
+    return task();
+  });
+
+  Future<List<QueryRow>> _rows(String sql, [List<String> args = const []]) =>
+      _db
+          .customSelect(sql, variables: args.map(Variable.withString).toList())
+          .get();
+  Future<QueryRow> _one(String sql, [List<String> args = const []]) async =>
+      (await _rows(sql, args)).single;
+  Future<void> _exec(String sql, [List<Object?> args = const []]) =>
+      _db.customStatement(sql, args);
+  int get _now => _clock.now().toUtc().microsecondsSinceEpoch;
+
+  Future<OperationStatus?> operationStatus(String token) => _run(() async {
+    final rows = await _rows("SELECT phase FROM operations WHERE id=?", [
+      _clientKey(token),
+    ]);
+    return rows.isEmpty
+        ? null
+        : OperationStatus.values.byName(rows.single.read("phase"));
+  });
+
+  Future<Roll> startRoll() => _run(
+    () => _db.transaction(() async {
+      if ((await _rows(
+        "SELECT id FROM rolls WHERE state IN ('shooting','full')",
+      )).isNotEmpty) {
+        throw StateError('Active roll exists');
+      }
+      final id = _id();
+      await _exec("INSERT INTO rolls (id,state) VALUES (?,'shooting')", [id]);
+      return _load(id);
+    }),
+  );
+
+  Future<Roll> _load(String id) async {
+    final row = await _one(
+      'SELECT r.*, (SELECT COUNT(*) FROM frames WHERE roll_id=r.id) AS exposures FROM rolls r WHERE id=?',
+      [id],
+    );
+    DateTime? stamp(String key) {
+      final value = row.readNullable<int>(key);
+      return value == null
+          ? null
+          : DateTime.fromMicrosecondsSinceEpoch(value, isUtc: true);
+    }
+
+    return Roll(
+      id: id,
+      state: RollState.values.byName(row.read('state')),
+      count: row.read('exposures'),
+      submittedAtUtc: stamp('submitted_us'),
+      readyAtUtc: stamp('ready_us'),
+    );
+  }
+
+  Future<void> _save(Roll r) =>
+      _exec('UPDATE rolls SET state=?,submitted_us=?,ready_us=? WHERE id=?', [
+        r.state.name,
+        r.submittedAtUtc?.microsecondsSinceEpoch,
+        r.readyAtUtc?.microsecondsSinceEpoch,
+        r.id,
+      ]);
+  Future<Roll> _refresh(String id) => _db.transaction(() async {
+    final old = await _load(id);
+    final next = old.refresh(_clock);
+    if (next.state != old.state) {
+      await _save(next);
+      await _exec('INSERT INTO envelopes (roll_id) VALUES (?)', [id]);
+    }
+    return next;
+  });
+  Future<void> _refreshAll() async {
+    for (final r in await _rows(
+      "SELECT id FROM rolls WHERE state='developing'",
+    )) {
+      await _refresh(r.read('id'));
+    }
+  }
+
+  Future<Roll> roll(String id) => _run(() => _refresh(id));
+  Future<List<Roll>> rolls() => _run(() async {
+    await _refreshAll();
+    return [
+      for (final r in await _rows('SELECT id FROM rolls ORDER BY rowid'))
+        await _load(r.read('id')),
+    ];
+  });
+
+  Future<void> submit(String id) => _run(
+    () => _db.transaction(() async {
+      final r = await _load(id);
+      if (r.submittedAtUtc == null) await _save(r.submit(_clock));
+    }),
+  );
+
+  Future<void> claim(String id) => _run(() async {
+    // Becoming ready must survive even if the negative box is full.
+    final r = await _refresh(id);
+    final next = r.claim();
+    if (next.state == r.state) return;
+    await _atomic(() async {
+      final used = (await _rows('SELECT slot FROM negatives'))
+          .map((row) => row.read<int>('slot'))
+          .toSet();
+      if (used.length >= _boxSize) throw StateError('Negative box full');
+      var slot = 1;
+      while (used.contains(slot)) {
+        slot++;
+      }
+      await _exec('INSERT INTO negatives (roll_id,slot) VALUES (?,?)', [
+        id,
+        slot,
+      ]);
+      await _exec('UPDATE envelopes SET claimed_us=? WHERE roll_id=?', [
+        _now,
+        id,
+      ]);
+      await _save(next);
+    });
+  });
+
+  Future<void> capture(String id, String operationId, Uint8List bytes) {
+    final snapshot = Uint8List.fromList(bytes);
+    return _run(() async {
+      final key = _clientKey(operationId);
+      final clean = AssetFiles.normalize(snapshot);
+      final target = '$id:${AssetFiles.digest(clean)}';
+      if (await _alreadyDone(key, 'capture', target)) return;
+      final r = (await _load(id)).capture();
+      final slot = _Output(
+        _id(),
+        _id(),
+        r.count,
+        clean.length,
+        AssetFiles.digest(clean),
+      );
+      await _prepare(key, 'capture', target, [slot], input: clean);
+    });
+  }
+
+  Future<void> openEnvelope(String id) => _run(() async {
+    final r = await _load(id);
+    if (r.visible) return;
+    r.open(); // Require sealed before reading sources.
+    final outputs = [
+      for (final row in await _rows(
+        'SELECT f.id,f.ordinal,a.size_bytes,a.digest FROM frames f JOIN assets a ON a.id=f.source_id WHERE f.roll_id=? ORDER BY ordinal',
+        [id],
+      ))
+        _Output(
+          _id(),
+          row.read('id'),
+          row.read('ordinal'),
+          row.read('size_bytes'),
+          row.read('digest'),
+        ),
+    ];
+    if (outputs.length != r.count) throw const AssetCorrupt();
+    await _prepare('open:$id', 'open', id, outputs);
+  });
+
+  Future<bool> _rights(String id) async => (await _rows(
+    "SELECT n.slot FROM negatives n JOIN rolls r ON r.id=n.roll_id WHERE n.roll_id=? AND r.state='opened'",
+    [id],
+  )).isNotEmpty;
+  Future<bool> canReprint(String id) => _run(() => _rights(id));
+
+  Future<void> reprint(String id, int ordinal, String operationId) =>
+      _run(() async {
+        final key = _clientKey(operationId);
+        final target = '$id:$ordinal';
+        if (await _alreadyDone(key, 'copy', target)) return;
+        if (!await _rights(id)) throw StateError('No reprint rights');
+        final row = await _one(
+          'SELECT f.id,a.size_bytes,a.digest FROM frames f JOIN assets a ON a.id=f.source_id WHERE f.roll_id=? AND f.ordinal=?',
+          [id, ordinal.toString()],
+        );
+        final frame = row.read<String>('id');
+        final existing = await _rows(
+          'SELECT render_id FROM prints WHERE frame_id=? LIMIT 1',
+          [frame],
+        );
+        if (existing.isNotEmpty) {
+          final asset = existing.single.read<String>('render_id');
+          await _asset(asset);
+          await _atomic(() async {
+            await _record(key, 'copy', target, 'done', '[]');
+            await _insertPrint(id, frame, asset, 'copy', key);
+          });
+        } else {
+          await _prepare(key, 'copy', target, [
+            _Output(
+              _id(),
+              frame,
+              ordinal,
+              row.read('size_bytes'),
+              row.read('digest'),
+            ),
+          ]);
+        }
+      });
+
+  Future<List<PrintInfo>> prints(String id) => _run(() async {
+    if (!(await _load(id)).visible) throw StateError('Envelope not opened');
+    final rows = await _rows(
+      'SELECT p.id,p.album_id,p.note,f.ordinal FROM prints p JOIN frames f ON f.id=p.frame_id WHERE f.roll_id=? ORDER BY f.ordinal,p.rowid',
+      [id],
+    );
+    return [
+      for (final r in rows)
+        (
+          id: r.read<String>('id'),
+          ordinal: r.read<int>('ordinal'),
+          note: r.read<String>('note'),
+          albumId: r.readNullable<String>('album_id'),
+        ),
+    ];
+  });
+
+  Future<Uint8List> _asset(String id) async {
+    final a = await _one('SELECT * FROM assets WHERE id=?', [id]);
+    return _files.read(id, a.read('size_bytes'), a.read('digest'));
+  }
+
+  Future<QueryRow> _print(String id) => _one(
+    '''SELECT p.*,f.roll_id,f.ordinal FROM prints p
+    JOIN frames f ON f.id=p.frame_id JOIN rolls r ON r.id=f.roll_id
+    WHERE p.id=? AND r.state='opened' ''',
+    [id],
+  );
+  Future<Uint8List> readPrint(String id) =>
+      _run(() async => _asset((await _print(id)).read('render_id')));
+
+  /// Call explicitly after [readPrint] reports corruption. Never resurrect a
+  /// discarded print, manufacture a new source, or bypass a revoked negative.
+  Future<void> repairPrint(String printId) => _run(() async {
+    final row = await _print(printId);
+    final roll = row.read<String>('roll_id');
+    if (!await _rights(roll)) throw StateError('No reprint rights');
+    final old = row.read<String>('render_id');
+    try {
+      await _asset(old);
+      return;
+    } on AssetCorrupt {
+      // Preserve the print ID, album and notes, including those of all copies.
+      final expected = await _one(
+        'SELECT size_bytes,digest FROM assets WHERE id=?',
+        [old],
+      );
+      await _prepare('repair:$old', 'repair', '$roll:$old', [
+        _Output(
+          _id(),
+          row.read('frame_id'),
+          row.read('ordinal'),
+          expected.read('size_bytes'),
+          expected.read('digest'),
+        ),
+      ]);
+    }
+  });
+
+  Future<void> writeNote(String id, String note) => _run(() async {
+    await _print(id);
+    await _exec('UPDATE prints SET note=? WHERE id=?', [note, id]);
+  });
+  Future<String> createAlbum(String title, {int? capacity}) => _run(() async {
+    if (capacity != null && capacity < 1) throw ArgumentError.value(capacity);
+    final id = _id();
+    await _exec('INSERT INTO albums(id,title,capacity) VALUES(?,?,?)', [
+      id,
+      title,
+      capacity,
+    ]);
+    return id;
+  });
+  Future<void> move(String id, String? albumId) => _run(
+    () => _db.transaction(() async {
+      final p = await _print(id);
+      if (p.readNullable<String>('album_id') == albumId) return;
+      if (albumId != null) {
+        final a = await _one(
+          'SELECT capacity,(SELECT count(*) FROM prints WHERE album_id=albums.id) AS used FROM albums WHERE id=?',
+          [albumId],
+        );
+        final limit = a.readNullable<int>('capacity');
+        if (limit != null && a.read<int>('used') >= limit) {
+          throw StateError('Album full');
+        }
+      }
+      await _exec('UPDATE prints SET album_id=?,envelope_id=? WHERE id=?', [
+        albumId,
+        albumId == null ? p.read<String>('roll_id') : null,
+        id,
+      ]);
+    }),
+  );
+
+  Future<void> discardPrint(String id) => _run(
+    () => _atomic(() async {
+      if ((await _rows('SELECT id FROM prints WHERE id=?', [id])).isEmpty) {
+        return;
+      }
+      final p = await _print(id);
+      await _exec('DELETE FROM prints WHERE id=?', [id]);
+      await _exec('INSERT OR IGNORE INTO cleanup VALUES(?)', [
+        p.read<String>('render_id'),
+      ]);
+    }),
+  );
+
+  Future<void> discardNegative(String id) => _run(
+    () => _atomic(() async {
+      if (!(await _load(id)).visible) throw StateError('Envelope not opened');
+      if (!await _rights(id)) return;
+      // Do not destroy a good source if a kept print needs repair.
+      for (final row in await _rows(
+        'SELECT DISTINCT p.render_id FROM prints p JOIN frames f ON f.id=p.frame_id WHERE f.roll_id=?',
+        [id],
+      )) {
+        await _asset(row.read('render_id'));
+      }
+      await _exec(
+        'INSERT OR IGNORE INTO cleanup SELECT source_id FROM frames WHERE roll_id=? AND source_id IS NOT NULL',
+        [id],
+      );
+      await _exec('UPDATE frames SET source_id=NULL WHERE roll_id=?', [id]);
+      await _exec('DELETE FROM negatives WHERE roll_id=?', [id]);
+    }),
+  );
+}
