@@ -1,6 +1,20 @@
-# After the Click · ส่งต่องาน M1 บน Windows (WIP)
+# After the Click · ผลตรวจรับ M1 บน Windows
 
-**สถานะ WIP** มีซอร์สระบบข้อมูลในเครื่องและชุดทดสอบจริงใน branch `feat/m1-local-data` ต่อจาก `prototype/m0-experience` ที่ `68f37cd` ยังไม่ได้ปิด M1 หรือเริ่ม M2 สถานะใน README เดิมเป็นของช่วงวางแผน
+**16 ธันวาคม 2026 · ปิด M1 ระดับข้อมูล** ครบ M1-01 ถึง M1-04 ตามเกณฑ์ A02–A04 และ A06–A09 บนสาขา `feat/m1-local-data` งานถัดไปคือ M2-01
+
+## ผลบน Windows x64
+
+ใช้ Flutter 3.50.3 กับ Dart 3.14.3 และภาพสมมติในโฟลเดอร์ทดสอบแยก
+
+| การตรวจ | ผล |
+| --- | --- |
+| Dependencies และ Drift | ผ่าน `--enforce-lockfile` และ build_runner โดย `pubspec.lock` กับ `database.g.dart` ไม่มี diff |
+| Static analysis | แก้ if ในกรณี SQLITE_FULL แล้ว `flutter analyze --no-pub` ไม่พบปัญหา |
+| Migration และ recovery | ผ่าน 33/33 รวม migration จากสำเนาฐาน v1 จำลอง |
+| ทดสอบรวม | ผ่าน 61 ข้าม 1 ล้มเหลว 0 รวมชุด 33 ข้อข้างต้นแล้ว |
+| การเชื่อมโยงไฟล์ | ปฏิเสธ directory junction โดยเป้าหมายยังอยู่ครบ ข้าม symlink เพราะ Windows ปฏิเสธการสร้างด้วยรหัส 1314 ต้องทดสอบซ้ำในสภาพแวดล้อมที่สร้าง symlink ได้ |
+| การล็อก | โปรเซสที่สองถูกปฏิเสธที่ไฟล์ `.owner` ขณะที่โปรเซสแรกถือครองอยู่ เปิดได้อีกครั้งหลังปิดหรือหยุดโปรเซส |
+| Crash probe | ผ่าน 7 จุด × เปิดซ้ำ 2 รอบ ผลตรงกับตารางด้านล่างทั้ง 14 ครั้ง ตรวจ integrity และ foreign keys ของ SQLite ไม่พบงาน cleanup หรือไฟล์ .part ค้าง ตรวจ path ขนาด SHA-256 และถอดรหัส PNG ได้ทุกแถวที่เหลือ |
 
 ต้นแบบ [M0](docs/M0.md) เปิดและลองใน Chrome บนมือถือแล้ว ยังไม่มีผลครบ U01–U09 ส่วน M1 เป็น Flutter package ที่ทดสอบผ่าน Dart API ยังไม่มีหน้าจอ แอปติดตั้ง กล้อง หรือการแจ้งเตือนจริง อ่าน [แผนรายช่วง](docs/PHASES.md) และ [กติกากับเกณฑ์ตรวจรับ](docs/PROJECT_PLAN.md) ประกอบ
 
@@ -16,11 +30,10 @@ flutter --version
 dart --version
 flutter pub get --enforce-lockfile
 dart run build_runner build
-git diff -- lib/src/database.g.dart
-flutter analyze --no-pub
+git diff -- lib/src/database.g.dart pubspec.lock
 ```
 
-แก้ lint ที่ระบุด้านล่างแล้วตรวจซ้ำ จาก root เดิมใช้คำสั่งต่อไปนี้เพื่อตรวจงานบน Windows คำสั่งสุดท้ายสร้างโปรเซสลูกและข้อมูลสมมติในพื้นที่ทดสอบชั่วคราว ให้เรียกแบบไม่มีอาร์กิวเมนต์
+จาก root เดิมใช้คำสั่งต่อไปนี้เพื่อตรวจงานบน Windows คำสั่งสุดท้ายสร้างโปรเซสลูกและข้อมูลสมมติในพื้นที่ทดสอบชั่วคราว ให้เรียกแบบไม่มีอาร์กิวเมนต์
 
 ```powershell
 flutter analyze --no-pub
@@ -50,8 +63,9 @@ dart run tool/crash_probe.dart
 | staged, renamed, beforeCommit, committed | ถ่าย ทดสอบแยก 4 จุด | 1 / 1 / 1 ทุกจุด | ยังไม่เปิดซอง |
 | beforeCleanup, removed | ทิ้งเนกาทีฟ ทดสอบแยก 2 จุด | 1 / 1 / 1 เหลือภาพอัดที่อ่านได้ | ไม่มี |
 
-### ทำต่อเรียงลำดับ
+### ส่งต่อก่อนเชื่อมกล้อง M2-01
 
-1. แก้ `curly_braces_in_flow_control_structures` ใน [test/recovery_test.dart](test/recovery_test.dart#L258) โดยใส่วงเล็บปีกกาให้ if ในกรณีจำลอง SQLITE_FULL รอบล่าสุด `flutter analyze` เหลือ info นี้ 1 จุด ยังไม่ผ่านแบบสะอาด
-2. ตรวจ codegen, lint และชุดทดสอบบน Windows ตามคำสั่งด้านบน เทียบผล probe ทั้งสองรอบ โดยเฉพาะ file locking, rename และ symlink ซึ่งยังไม่ได้ตรวจบน Windows ห้ามล้างฐานเพื่อแก้ปัญหาการกู้คืน
-3. ทบทวนข้อจำกัดก่อนปิด M1 ใช้ [API สาธารณะ](lib/after_the_click.dart) ผ่าน LocalLab.open กับไดเรกทอรีส่วนตัวถาวร หนึ่งเจ้าของต่อที่เก็บใน isolate เดียว คำสั่งถ่ายหรืออัดซ้ำต้องใช้ operation ID เดิมเมื่อ retry และตรวจ operationStatus หากไม่แน่ใจผล commit ระบบต้องให้ host ระบุพื้นที่ที่ยกเว้น backup และส่ง availableBytes เพื่อเช็กพื้นที่ล่วงหน้า ยังไม่ได้ยืนยันการแยก backup พื้นที่จริง หรือการใช้หน่วยความจำกับภาพจากมือถือ เก็บข้อค้างเหล่านี้ไว้ส่งต่อก่อนเริ่มงานกล้อง
+- ใช้ [API สาธารณะ](lib/after_the_click.dart) ผ่าน `LocalLab.open` ให้เจ้าของเพียงรายเดียวใช้ที่เก็บแต่ละแห่งใน isolate เดียว และรอ `close()` ก่อนเปิดใหม่
+- เมื่อถ่ายหรืออัดเพิ่มแล้วไม่แน่ใจว่า commit สำเร็จ ให้ตรวจ `operationStatus` และใช้ operation ID เดิมเมื่อส่งคำสั่งเดิมซ้ำ ห้ามล้างฐานเพื่อแก้ปัญหาการกู้คืน
+- ฝั่งแอปต้องจัดหาไดเรกทอรีส่วนตัวถาวรที่ยกเว้น backup และส่ง `availableBytes` ให้ตรวจพื้นที่ล่วงหน้า ตรวจการตั้งค่า backup พื้นที่จริง หน่วยความจำ ทิศภาพและ EXIF/GPS บนมือถือก่อนยืนยันผลการใช้กล้อง
+- ผล Windows ครอบคลุมพื้นที่เต็มแบบจำลองและการออกจากโปรเซสโดยไม่ปิดฐาน ยังไม่ได้ทำให้ดิสก์จริงเต็ม ทดสอบไฟดับ หรือทดสอบการปิดแอปโดย OS บนมือถือ

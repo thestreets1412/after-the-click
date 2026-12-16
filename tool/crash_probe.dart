@@ -3,6 +3,7 @@
 import 'dart:io';
 
 import 'package:after_the_click/after_the_click.dart';
+import 'package:after_the_click/src/files.dart';
 import 'package:image/image.dart' as img;
 import 'package:sqlite3/sqlite3.dart';
 import 'package:path/path.dart' as p;
@@ -43,6 +44,17 @@ Future<void> main(List<String> args) async {
               FileSystemEntityType.directory,
       'Only probe temporary test directories',
     );
+    if (args.last == 'contend') {
+      try {
+        final unexpected = await LocalLab.open(root);
+        await unexpected.close();
+      } on FileSystemException catch (error) {
+        if (p.basename(error.path ?? '') != '.owner') rethrow;
+        stdout.writeln('owner lock rejected second process');
+        return;
+      }
+      throw StateError('Second writer admitted');
+    }
     await child(root, Checkpoint.values.byName(args.last));
     return;
   }
@@ -54,6 +66,19 @@ Future<void> main(List<String> args) async {
       var now = DateTime.utc(2026, 2);
       final seed = await LocalLab.open(root, clock: Clock(() => now));
       final id = (await seed.startRoll()).id;
+      if (point == Checkpoint.journal) {
+        final contender = await Process.run(Platform.resolvedExecutable, [
+          'run',
+          'tool/crash_probe.dart',
+          root.path,
+          'contend',
+        ]);
+        require(
+          contender.exitCode == 0,
+          'Lock probe failed: ${contender.stderr}',
+        );
+        stdout.write(contender.stdout);
+      }
       if (deleting) {
         await seed.capture(
           id,
@@ -101,11 +126,20 @@ Future<void> main(List<String> args) async {
           );
           require(db.select('PRAGMA foreign_key_check').isEmpty, 'Dangling FK');
           final rows = db.select('SELECT * FROM assets');
-          final files = root
+          final entries = root
               .listSync(recursive: true)
-              .where((f) => f.path.endsWith('.png') || f.path.endsWith('.part'))
-              .length;
+              .where(
+                (f) => f.path.endsWith('.png') || f.path.endsWith('.part'),
+              );
+          require(!entries.any((f) => f.path.endsWith('.part')), 'Stale stage');
+          final files = entries.length;
           require(files == expected && rows.length == expected, 'Wrong assets');
+          for (final row in rows) {
+            final asset = row['id'] as String;
+            require(row['relative_path'] == 'assets/$asset.png', 'Wrong path');
+            await AssetFiles(root)
+                .read(asset, row['size_bytes'] as int, row['digest'] as String);
+          }
           require(
             db.select('SELECT * FROM cleanup').isEmpty,
             'Cleanup not drained',

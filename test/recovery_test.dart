@@ -254,11 +254,12 @@ void main() {
     'A09 inject SQLITE_FULL inside transaction; abort and retry same ID',
     () async {
       interrupt = (step) {
-        if (step == Checkpoint.beforeCommit)
+        if (step == Checkpoint.beforeCommit) {
           throw SqliteException(
             extendedResultCode: 13,
             message: 'simulated SQLITE_FULL',
           );
+        }
       };
       await expectLater(
         lab.capture(id, 'f0', bytes),

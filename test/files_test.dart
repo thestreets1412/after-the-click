@@ -137,17 +137,43 @@ void main() {
           .create();
       final sentinel = await File(path.join(outside.path, '$id.png'))
           .writeAsBytes(png);
-      await Link(path.join(root.path, 'assets')).create(outside.path);
       await staged.parent.create();
-      await Link(staged.path).create(sentinel.path);
+      try {
+        await Link(path.join(root.path, 'assets')).create(outside.path);
+        await Link(staged.path).create(sentinel.path);
+      } on FileSystemException catch (error) {
+        if (!Platform.isWindows || error.osError?.errorCode != 1314) rethrow;
+        markTestSkipped('Windows denied symlink creation (1314)');
+        return;
+      }
       await expectLater(files.stage(id, png), ioError);
       await expectLater(files.publish(id, png.length, digest), ioError);
       await expectLater(files.read(id, png.length, digest), ioError);
       await expectLater(files.remove(id), ioError);
       expect(await sentinel.readAsBytes(), orderedEquals(png));
     },
-    skip: Platform.isWindows
-        ? 'Link creation can require privileges on Windows'
-        : false,
   );
+
+  if (Platform.isWindows) {
+    test('Rejects Windows junctions without touching targets', () async {
+      final outside = await Directory(path.join(root.path, 'external'))
+          .create();
+      final sentinel = await File(path.join(outside.path, '$id.png'))
+          .writeAsBytes(png);
+      final result = await Process.run('cmd.exe', [
+        '/d',
+        '/c',
+        'mklink',
+        '/J',
+        'assets',
+        'external',
+      ], workingDirectory: root.path);
+      expect(result.exitCode, 0, reason: result.stderr.toString());
+      expect(await published.readAsBytes(), orderedEquals(png));
+      await expectLater(files.read(id, png.length, digest), ioError);
+      await expectLater(files.publish(id, png.length, digest), ioError);
+      await expectLater(files.remove(id), ioError);
+      expect(await sentinel.readAsBytes(), orderedEquals(png));
+    });
+  }
 }
