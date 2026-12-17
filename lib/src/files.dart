@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
@@ -24,6 +25,22 @@ class AssetFiles {
   static const _maxBytes = 128 * 1024 * 1024;
 
   static String digest(Uint8List bytes) => sha256.convert(bytes).toString();
+
+  // Pass only pixels and strings to workers. The database and storage lease
+  // remain on the owning isolate, including during recovery.
+  static Future<(Uint8List, String)> prepareCapture(Uint8List input) =>
+      Isolate.run(() {
+        final clean = normalize(input);
+        return (clean, digest(clean));
+      });
+
+  static Future<void> _checkPng(Uint8List bytes, [String? expected]) =>
+      Isolate.run(() {
+        if (expected != null && digest(bytes) != expected) {
+          throw const AssetCorrupt();
+        }
+        _decode(bytes, pngOnly: true);
+      });
 
   static img.Image _decode(Uint8List bytes, {bool pngOnly = false}) {
     if (bytes.length < 8 || bytes.length > _maxBytes) {
@@ -126,10 +143,10 @@ class AssetFiles {
       throw const AssetCorrupt();
     }
     final bytes = await file.readAsBytes();
-    if (bytes.length != length || digest(bytes) != expected) {
+    if (bytes.length != length) {
       throw const AssetCorrupt();
     }
-    _decode(bytes, pngOnly: true);
+    await _checkPng(bytes, expected);
     return bytes;
   }
 
@@ -142,7 +159,7 @@ class AssetFiles {
       return;
     }
     await reserve(bytes.length);
-    _decode(bytes, pngOnly: true);
+    await _checkPng(bytes);
     await file.create(exclusive: true);
     await file.writeAsBytes(bytes, flush: true);
   }

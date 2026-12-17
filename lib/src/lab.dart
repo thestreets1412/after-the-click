@@ -240,17 +240,11 @@ final class LocalLab {
     final snapshot = Uint8List.fromList(bytes);
     return _run(() async {
       final key = _clientKey(operationId);
-      final clean = AssetFiles.normalize(snapshot);
-      final target = '$id:${AssetFiles.digest(clean)}';
+      final (clean, hash) = await AssetFiles.prepareCapture(snapshot);
+      final target = '$id:$hash';
       if (await _alreadyDone(key, 'capture', target)) return;
       final r = (await _load(id)).capture();
-      final slot = _Output(
-        _id(),
-        _id(),
-        r.count,
-        clean.length,
-        AssetFiles.digest(clean),
-      );
+      final slot = _Output(_id(), _id(), r.count, clean.length, hash);
       await _prepare(key, 'capture', target, [slot], input: clean);
     });
   }
