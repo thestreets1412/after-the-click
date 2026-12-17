@@ -20,7 +20,7 @@ class CameraPermissionDenied implements Exception {
 /// The screen starts the camera only while foregrounded and on the camera tab.
 /// Serialize release with initialization (including permission dialogs) and
 /// image reads so that a resume cannot race a previous controller's disposal.
-final class AndroidCameraDevice implements CameraDevice {
+final class MobileCameraDevice implements CameraDevice {
   static const _host = MethodChannel('after_the_click/host');
   final _lock = Lock();
   CameraController? _controller;
@@ -92,12 +92,12 @@ final class AndroidCameraDevice implements CameraDevice {
         try {
           return await shot.readAsBytes();
         } finally {
-          // CameraX writes the original JPEG in the app cache. LocalLab
+          // The camera plugin writes a temporary JPEG. LocalLab
           // receives bytes only and publishes its own metadata-free image.
           await File(shot.path).delete();
         }
       } catch (e) {
-        // CameraX can create a temporary JPEG before reporting a failed shot.
+        // The plugin can create a temporary JPEG before reporting a failed shot.
         // Keep the capture lock until the host has cleared these leftovers.
         await _host.invokeMethod<String>('prepareStorage');
         if (e is CameraException && _permissionDenied(e)) {

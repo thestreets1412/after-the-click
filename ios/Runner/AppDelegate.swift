@@ -1,0 +1,204 @@
+import Flutter
+import UIKit
+import UserNotifications
+
+@main
+@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  private let reminders = LabReminders()
+  private let files = FileManager.default
+
+  func handleReminder(_ response: UNNotificationResponse) {
+    reminders.handle(response)
+  }
+
+  override func application(
+    _ application: UIApplication,
+    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
+  ) -> Bool {
+    UNUserNotificationCenter.current().delegate = reminders
+    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
+    GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    let messenger = engineBridge.applicationRegistrar.messenger()
+    reminders.connect(messenger)
+    let host = FlutterMethodChannel(name: "after_the_click/host", binaryMessenger: messenger)
+    host.setMethodCallHandler { [weak self] call, reply in
+      guard let self else { return reply(FlutterMethodNotImplemented) }
+      do {
+        switch call.method {
+        case "prepareStorage":
+          reply(try self.prepareStorage().path)
+        case "availableBytes":
+          let volume = try self.storageRoot().resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+          reply(volume.volumeAvailableCapacityForImportantUsage ?? 0)
+        case "openSettings":
+          guard let url = URL(string: UIApplication.openSettingsURLString) else {
+            return reply(FlutterError(code: "settings", message: nil, details: nil))
+          }
+          UIApplication.shared.open(url) { opened in
+            if opened {
+              reply(nil)
+            } else {
+              reply(FlutterError(code: "settings", message: nil, details: nil))
+            }
+          }
+        default: reply(FlutterMethodNotImplemented)
+        }
+      } catch {
+        reply(FlutterError(code: "host_unavailable", message: "Storage unavailable", details: nil))
+      }
+    }
+  }
+
+  private func storageRoot() throws -> URL {
+    try files.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil,
+                  create: true).appendingPathComponent("lab", isDirectory: true)
+  }
+
+  private func prepareStorage() throws -> URL {
+    var root = try storageRoot()
+    try files.createDirectory(at: root, withIntermediateDirectories: true)
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    try root.setResourceValues(values)
+    guard try root.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true else {
+      throw CocoaError(.fileWriteUnknown)
+    }
+    // camera_avfoundation can leave a CAP_<UUID>.jpg after a failed or interrupted shot.
+    let shots = files.temporaryDirectory.appendingPathComponent("camera/pictures", isDirectory: true)
+    if files.fileExists(atPath: shots.path) {
+      for url in try files.contentsOfDirectory(at: shots, includingPropertiesForKeys: [.isRegularFileKey]) {
+        let name = url.deletingPathExtension().lastPathComponent
+        guard name.hasPrefix("CAP_"), UUID(uuidString: String(name.dropFirst(4))) != nil,
+              ["jpg", "heif"].contains(url.pathExtension),
+              try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { continue }
+        try files.removeItem(at: url)
+      }
+    }
+    return root
+  }
+}
+
+private final class LabReminders: NSObject, UNUserNotificationCenterDelegate {
+  private let center = UNUserNotificationCenter.current()
+  private let prefix = "lab."
+  private let preference = "lab.notificationOptIn"
+  private var channel: FlutterMethodChannel?
+  private var pending: String?
+  private var lastTap: (id: String, date: Date)?
+  private var listening = false
+
+  func connect(_ messenger: FlutterBinaryMessenger) {
+    listening = false
+    let bridge = FlutterMethodChannel(name: "after_the_click/reminders", binaryMessenger: messenger)
+    channel = bridge
+    bridge.setMethodCallHandler { [weak self] call, reply in
+      guard let self else { return reply(FlutterMethodNotImplemented) }
+      Task { @MainActor in
+        do {
+          switch call.method {
+          case "initialRoll":
+            self.listening = true
+            reply(self.pending)
+            self.pending = nil
+          case "enabled": reply(await self.enabled())
+          case "setEnabled":
+            var accepted = false
+            if call.arguments as? Bool == true {
+              accepted = try await self.center.requestAuthorization(options: [.alert, .sound])
+            }
+            UserDefaults.standard.set(accepted, forKey: self.preference)
+            if !accepted {
+              try await self.sync([:])
+              let delivered = await self.center.deliveredNotifications()
+              let ids = delivered.map { $0.request.identifier }.filter { $0.hasPrefix(self.prefix) }
+              self.center.removeDeliveredNotifications(withIdentifiers: ids)
+            }
+            reply(await self.enabled())
+          case "sync":
+            guard let deadlines = call.arguments as? [String: NSNumber] else {
+              return reply(FlutterError(code: "invalid_deadlines", message: nil, details: nil))
+            }
+            try await self.sync(deadlines)
+            reply(nil)
+          default: reply(FlutterMethodNotImplemented)
+          }
+        } catch {
+          reply(FlutterError(code: "reminder_unavailable", message: nil, details: nil))
+        }
+      }
+    }
+  }
+
+  private func enabled() async -> Bool {
+    guard UserDefaults.standard.bool(forKey: preference) else { return false }
+    let settings = await center.notificationSettings()
+    return settings.authorizationStatus == .authorized && settings.alertSetting == .enabled
+  }
+
+  private func sync(_ deadlines: [String: NSNumber]) async throws {
+    let active = await enabled()
+    let wanted = active ? deadlines : [:]
+    let requests = await center.pendingNotificationRequests()
+    var retained = Set<String>()
+    var obsolete = [String]()
+    for request in requests where request.identifier.hasPrefix(prefix) {
+      let id = String(request.identifier.dropFirst(prefix.count))
+      if let deadline = wanted[id], request.content.userInfo["due"] as? NSNumber == deadline {
+        retained.insert(id)
+      } else if !active || (request.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate() != nil {
+        obsolete.append(request.identifier)
+      }
+    }
+    center.removePendingNotificationRequests(withIdentifiers: obsolete)
+    for (id, milliseconds) in wanted.sorted(by: { $0.value.int64Value < $1.value.int64Value })
+      where !retained.contains(id) {
+      let date = Date(timeIntervalSince1970: milliseconds.doubleValue / 1000)
+      guard date > Date() else { continue }
+      var calendar = Calendar(identifier: .gregorian)
+      calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+      let due = calendar.dateComponents(
+        [.timeZone, .year, .month, .day, .hour, .minute, .second],
+        from: Date(timeIntervalSince1970: ceil(date.timeIntervalSince1970)))
+      let content = UNMutableNotificationContent()
+      content.title = "After the Click"
+      content.body = "ซองพร้อมรับแล้ว เปิดแล็บเพื่อตรวจสถานะ"
+      content.userInfo = ["due": milliseconds]
+      content.sound = .default
+      let trigger = UNCalendarNotificationTrigger(dateMatching: due, repeats: false)
+      try await center.add(UNNotificationRequest(identifier: prefix + id, content: content, trigger: trigger))
+    }
+  }
+
+  func userNotificationCenter(_ center: UNUserNotificationCenter,
+                              willPresent notification: UNNotification,
+                              withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+    completionHandler([.banner, .sound])
+  }
+
+  func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                              withCompletionHandler completionHandler: @escaping () -> Void) {
+    DispatchQueue.main.async {
+      self.handle(response)
+      completionHandler()
+    }
+  }
+
+  func handle(_ response: UNNotificationResponse) {
+    let identifier = response.notification.request.identifier
+    guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+          identifier.hasPrefix(prefix) else { return }
+    let id = String(identifier.dropFirst(prefix.count))
+    // Both scene connection and the notification delegate can report a cold tap.
+    let date = response.notification.date
+    if lastTap?.id == id && lastTap?.date == date { return }
+    lastTap = (id, date)
+    if listening {
+      channel?.invokeMethod("tap", arguments: id)
+    } else {
+      pending = id
+    }
+  }
+}

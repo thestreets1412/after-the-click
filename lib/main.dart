@@ -32,7 +32,7 @@ class LabStartup extends StatefulWidget {
 }
 
 class _LabStartupState extends State<LabStartup> {
-  final _camera = AndroidCameraDevice();
+  final _camera = MobileCameraDevice();
   late Future<LocalLab> _opening = _openLab();
 
   @override

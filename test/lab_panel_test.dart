@@ -69,7 +69,7 @@ void main() {
       await t.pump();
     }
 
-    await t.pumpWidget(CameraApp(camera: AndroidCameraDevice(), lab: lab));
+    await t.pumpWidget(CameraApp(camera: MobileCameraDevice(), lab: lab));
     await wait(find.textContaining('กำลังล้าง'));
     expect(calls, isNot(contains('setEnabled')));
     expect(find.text('รับซอง'), findsNothing);
