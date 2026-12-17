@@ -5,4 +5,11 @@ export 'package:clock/clock.dart' show Clock;
 
 export 'src/domain.dart';
 export 'src/files.dart' show AssetCorrupt;
-export 'src/lab.dart' show LocalLab, PrintInfo, Checkpoint, OperationStatus;
+export 'src/lab.dart'
+    show
+        LocalLab,
+        PrintInfo,
+        AlbumInfo,
+        AlbumPrintInfo,
+        Checkpoint,
+        OperationStatus;

@@ -60,8 +60,9 @@ class _LabStartupState extends State<LabStartup> {
                         ),
                         const SizedBox(height: 20),
                         FilledButton(
-                          onPressed: () =>
-                              setState(() => _opening = _openLab()),
+                          onPressed: () => setState(() {
+                            _opening = _openLab();
+                          }),
                           child: const Text('ลองอีกครั้ง'),
                         ),
                       ],

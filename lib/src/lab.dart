@@ -29,6 +29,8 @@ enum Checkpoint {
 }
 
 typedef PrintInfo = ({String id, int ordinal, String note, String? albumId});
+typedef AlbumInfo = ({String id, String title, int count, int? capacity});
+typedef AlbumPrintInfo = ({String rollId, PrintInfo print});
 
 final _random = Random.secure();
 String _id() => List.generate(
@@ -276,6 +278,14 @@ final class LocalLab {
   )).isNotEmpty;
   Future<bool> canReprint(String id) => _run(() => _rights(id));
 
+  int get boxSize => _boxSize;
+  Future<Set<String>> negativeRolls() => _run(
+    () async => {
+      for (final row in await _rows('SELECT roll_id FROM negatives'))
+        row.read<String>('roll_id'),
+    },
+  );
+
   Future<void> reprint(String id, int ordinal, String operationId) =>
       _run(() async {
         final key = _clientKey(operationId);
@@ -317,14 +327,43 @@ final class LocalLab {
       'SELECT p.id,p.album_id,p.note,f.ordinal FROM prints p JOIN frames f ON f.id=p.frame_id WHERE f.roll_id=? ORDER BY f.ordinal,p.rowid',
       [id],
     );
+    return rows.map(_info).toList();
+  });
+
+  static PrintInfo _info(QueryRow r) => (
+    id: r.read<String>('id'),
+    ordinal: r.read<int>('ordinal'),
+    note: r.read<String>('note'),
+    albumId: r.readNullable<String>('album_id'),
+  );
+
+  Future<List<AlbumInfo>> albums() => _run(() async {
+    final rows = await _rows('''
+      SELECT a.id, a.title, a.capacity, COUNT(p.id) AS used
+      FROM albums a LEFT JOIN prints p ON p.album_id=a.id
+      GROUP BY a.id ORDER BY a.rowid''');
     return [
-      for (final r in rows)
+      for (final row in rows)
         (
-          id: r.read<String>('id'),
-          ordinal: r.read<int>('ordinal'),
-          note: r.read<String>('note'),
-          albumId: r.readNullable<String>('album_id'),
+          id: row.read<String>('id'),
+          title: row.read<String>('title'),
+          count: row.read<int>('used'),
+          capacity: row.readNullable<int>('capacity'),
         ),
+    ];
+  });
+
+  Future<List<AlbumPrintInfo>> albumPrints(String albumId) => _run(() async {
+    final rows = await _rows(
+      '''
+      SELECT p.id,p.album_id,p.note,f.ordinal,f.roll_id FROM prints p
+      JOIN frames f ON f.id=p.frame_id JOIN rolls r ON r.id=f.roll_id
+      WHERE p.album_id=? AND r.state='opened' ORDER BY p.rowid''',
+      [albumId],
+    );
+    return [
+      for (final row in rows)
+        (rollId: row.read<String>('roll_id'), print: _info(row)),
     ];
   });
 

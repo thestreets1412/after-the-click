@@ -8,6 +8,8 @@ import 'camera_device.dart';
 import 'domain.dart';
 import 'files.dart' show AssetCorrupt;
 import 'lab.dart';
+import 'lab_panel.dart';
+import 'reminders.dart';
 
 const _paper = Color(0xfffbefdc);
 const _ink = Color(0xff292621);
@@ -24,7 +26,8 @@ typedef CameraStore = ({
 
 class CameraApp extends StatelessWidget {
   CameraApp({super.key, required this.camera, required LocalLab lab})
-    : store = (
+    : storage = lab,
+      store = (
         rolls: lab.rolls,
         start: lab.startRoll,
         capture: lab.capture,
@@ -37,8 +40,9 @@ class CameraApp extends StatelessWidget {
     super.key,
     required this.camera,
     required this.store,
-  });
+  }) : storage = null;
 
+  final LocalLab? storage;
   final CameraDevice camera;
   final CameraStore store;
 
@@ -58,12 +62,13 @@ class CameraApp extends StatelessWidget {
         style: ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(64, 48))),
       ),
     ),
-    home: _Studio(camera, store),
+    home: _Studio(camera, store, storage),
   );
 }
 
 class _Studio extends StatefulWidget {
-  const _Studio(this.camera, this.store);
+  const _Studio(this.camera, this.store, this.storage);
+  final LocalLab? storage;
   final CameraDevice camera;
   final CameraStore store;
 
@@ -84,6 +89,11 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
   bool _requested = false;
   int _generation = 0;
   Timer? _timer;
+  Reminders? _reminders;
+  String? _target;
+  String? _queued;
+  bool _notify = false, _notificationError = false;
+  Set<String> _negatives = {};
   String? _error;
   ({String roll, String token, Uint8List bytes})? _pending;
 
@@ -91,14 +101,73 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (widget.storage != null) {
+      final reminders = _reminders = Reminders();
+      reminders.taps.listen(_handleTap);
+      unawaited(_initialTap(reminders));
+    }
     _run();
     _timer = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (_foreground && _lab && _error == null) _run();
+      if (_foreground &&
+          _lab &&
+          _error == null &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        _run();
+      }
     });
   }
 
+  Future<void> _initialTap(Reminders reminders) async {
+    try {
+      final id = await reminders.initialRoll();
+      if (id != null && mounted) _handleTap(id);
+    } on Exception {
+      // A platform without reminders can still collect every envelope.
+    }
+  }
+
+  void _handleTap(String id) {
+    if (!mounted) return;
+    _queued = id;
+    if (!_busy && _pending == null) _run();
+  }
+
+  Future<void> _syncReminders() async {
+    final service = _reminders;
+    if (service == null) return;
+    try {
+      _notify = await service.enabled();
+      await service.sync(_rolls);
+      _notificationError = false;
+    } on Exception {
+      _notificationError = true;
+    }
+  }
+
+  Future<void> _toggle(bool value) => _run(() async {
+    try {
+      final enabled = await _reminders!.setEnabled(value);
+      if (value && !enabled && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'ยังไม่ได้รับสิทธิ์แจ้งเตือน รับซองที่แล็บได้ตามเดิม',
+            ),
+          ),
+        );
+      }
+    } on Exception {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('เปลี่ยนการแจ้งเตือนไม่สำเร็จ')),
+        );
+      }
+    }
+  });
+
   @override
   void dispose() {
+    _reminders?.dispose();
     _timer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _stop();
@@ -159,6 +228,19 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
     try {
       if (command != null) await command();
       _rolls = await widget.store.rolls();
+      await _syncReminders();
+      if (_pending == null && _queued != null) {
+        final id = _queued;
+        _queued = null;
+        if (_rolls.any((r) => r.id == id && r.submittedAtUtc != null)) {
+          _lab = true;
+          _target = id;
+          _requested = false;
+        }
+      }
+      if (_lab && widget.storage != null) {
+        _negatives = await widget.storage!.negativeRolls();
+      }
       if (!mounted) return;
       if (_active?.state != RollState.shooting || _lab) {
         if (_lens != _Lens.idle) _stop();
@@ -172,6 +254,9 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
     } finally {
       if (mounted) {
         setState(() => _busy = false);
+        if (_queued != null && _pending == null && _error == null) {
+          unawaited(_run());
+        }
         if (_foreground &&
             _requested &&
             !_lab &&
@@ -324,7 +409,7 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 580),
             child: ListView(
-              key: ValueKey(_lab),
+              key: ValueKey((_lab, _target)),
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
               children: [
                 Row(
@@ -355,7 +440,23 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
                       _pending == null ? 'ตรวจสถานะ' : 'ลองบันทึกอีกครั้ง',
                     ),
                   ),
-                ] else if (_lab)
+                ] else if (_lab && widget.storage != null)
+                  LabPanel(
+                    lab: widget.storage!,
+                    rolls: _rolls,
+                    negatives: _negatives,
+                    target: _target,
+                    enabled: _notify,
+                    busy: _busy,
+                    notificationError: _notificationError,
+                    onToggle: _toggle,
+                    refresh: _run,
+                    onCamera: () => setState(() {
+                      _lab = false;
+                      _target = null;
+                    }),
+                  )
+                else if (_lab)
                   ..._labView()
                 else
                   ..._cameraView(roll),
@@ -371,6 +472,7 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
     onPressed: enabled
         ? () => _run(() async {
             _lab = !_lab;
+            _target = null;
             _requested = false;
           })
         : null,
