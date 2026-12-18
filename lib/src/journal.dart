@@ -144,9 +144,9 @@ extension _Journal on LocalLab {
     }
     final id = target.split(':').first;
     await _transaction(() async {
-      final r = await _load(id);
+      final r = kind == 'receive' ? null : await _load(id);
       if (kind == 'open' &&
-          (r.state != RollState.sealed || files.length != r.count)) {
+          (r!.state != RollState.sealed || files.length != r.count)) {
         throw StateError('Incomplete envelope');
       }
       if ((kind == 'copy' || kind == 'repair') && !await _rights(id)) {
@@ -163,8 +163,10 @@ extension _Journal on LocalLab {
             kind == 'capture' ? 'source' : 'render',
           ],
         );
-        if (kind == 'capture') {
-          final next = r.capture();
+        if (kind == 'receive') {
+          await _publishGift(target.split(':').last, id, out, key);
+        } else if (kind == 'capture') {
+          final next = r!.capture();
           if (next.count != out.ordinal || files.length != 1) {
             throw StateError('Stale exposure');
           }
@@ -195,7 +197,7 @@ extension _Journal on LocalLab {
           _now,
           id,
         ]);
-        await _save(r.open());
+        await _save(r!.open());
       }
       await _exec(
         "UPDATE operations SET phase='done',manifest='[]' WHERE id=?",

@@ -14,7 +14,11 @@ const printNote = 'เช้าที่สถานี • ครั้งแ�
 Future<void> seedM4(Directory root, DateTime now) async {
   final fixtureTime = now.toUtc();
   now = fixtureTime.subtract(const Duration(hours: 49));
-  final lab = await LocalLab.open(root, clock: Clock(() => now));
+  final lab = await LocalLab.open(
+    root,
+    clock: Clock(() => now),
+    startingFilm: 6,
+  );
   try {
     var serial = 0;
     Future<String> shoot(int count, {bool submit = true}) async {

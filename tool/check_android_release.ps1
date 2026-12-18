@@ -42,7 +42,12 @@ if (!($info -match "^package: name='$([regex]::Escape($appId))'")) {
 }
 $required = @('android.permission.CAMERA', 'android.permission.POST_NOTIFICATIONS',
     'android.permission.RECEIVE_BOOT_COMPLETED')
-$allowed = $required + "$appId.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+$allowed = $required + "$appId.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" + @(
+    'android.permission.BLUETOOTH','android.permission.BLUETOOTH_ADMIN','android.permission.ACCESS_FINE_LOCATION','android.permission.ACCESS_COARSE_LOCATION',
+    'android.permission.BLUETOOTH_SCAN','android.permission.BLUETOOTH_ADVERTISE','android.permission.BLUETOOTH_CONNECT')
+if ((($info -match '^uses-permission') -match 'android.permission.ACCESS_(FINE|COARSE)_LOCATION') -notmatch "maxSdkVersion='30'") {
+    $problems.Add('Legacy BLE scan location permission must be capped at API 30')
+}
 $permissions = foreach ($line in ($info -match '^uses-permission')) {
     if ($line -notmatch "name='([^']+)'") { throw "Unrecognized permission entry $line" }
     $Matches[1]

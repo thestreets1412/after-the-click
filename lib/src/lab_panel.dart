@@ -1,13 +1,14 @@
 import 'dart:io';
+import 'dart:async';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:sqlite3/sqlite3.dart' show SqliteException;
 
-import 'albums_page.dart';
 import 'domain.dart';
 import 'files.dart';
 import 'lab.dart';
+import 'negative_strip.dart';
 import 'print_viewer.dart';
 
 class LabPanel extends StatefulWidget {
@@ -22,7 +23,6 @@ class LabPanel extends StatefulWidget {
     required this.busy,
     required this.onToggle,
     required this.refresh,
-    required this.onCamera,
   });
   final LocalLab lab;
   final List<Roll> rolls;
@@ -31,7 +31,6 @@ class LabPanel extends StatefulWidget {
   final bool enabled, notificationError, busy;
   final ValueChanged<bool> onToggle;
   final Future<void> Function() refresh;
-  final VoidCallback onCamera;
 
   @override
   State<LabPanel> createState() => _LabPanelState();
@@ -177,59 +176,159 @@ class _LabPanelState extends State<LabPanel> {
               ? const Color(0xffac3818)
               : const Color(0xffdbcbb6),
         ),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(4),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x172c1a08),
+            blurRadius: 5,
+            offset: Offset(0, 3),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(
-                roll.visible ? Icons.drafts_outlined : Icons.mail_outline,
-                color: const Color(0xffac3818),
+              Container(
+                decoration: BoxDecoration(
+                  color: roll.visible
+                      ? const Color(0xff455f54)
+                      : const Color(0xffac3818),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+                padding: const EdgeInsets.all(8),
+                child: Icon(
+                  roll.visible
+                      ? Icons.drafts_outlined
+                      : roll.state == RollState.developing
+                      ? Icons.hourglass_bottom
+                      : Icons.mail_outline,
+                  color: const Color(0xfffff4da),
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'ม้วนที่ $number · ${roll.count} รูป',
+                  roll.label.isEmpty
+                      ? 'ม้วนที่ $number · ${roll.count} รูป'
+                      : '${roll.label}\nม้วนที่ $number · ${roll.count} รูป',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
+              ),
+              IconButton(
+                tooltip: 'ตั้งชื่อม้วน',
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: busy
+                    ? null
+                    : () => _act(() async {
+                        final name = await editName(
+                          context,
+                          'ชื่อม้วนฟิล์ม',
+                          roll.label,
+                          clear: true,
+                        );
+                        if (name != null) await lab.nameRoll(roll.id, name);
+                      }),
               ),
             ],
           ),
           const SizedBox(height: 6),
-          Text(text),
-          if (button != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Wrap(
-                spacing: 8,
-                children: [
-                  FilledButton(
-                    onPressed: busy || (full && roll.state == RollState.ready)
-                        ? null
-                        : () => _act(
-                            () => roll.state == RollState.ready
-                                ? lab.claim(roll.id)
-                                : _view(roll),
-                          ),
-                    child: Text(button),
-                  ),
-                  if (hasNegative && roll.visible) ...[
-                    OutlinedButton(
-                      onPressed: busy ? null : () => _act(() => _copy(roll)),
-                      child: const Text('อัดเพิ่ม'),
-                    ),
-                    TextButton(
-                      onPressed: busy
-                          ? null
-                          : () => _act(() => _discard(roll, number)),
-                      child: const Text('ทิ้งเนกาทีฟ'),
-                    ),
-                  ],
-                ],
+          if (roll.state == RollState.developing && roll.quickDevelopment)
+            _Countdown(key: ValueKey(roll.id), due: due)
+          else
+            Text(text),
+          if (button != null) ...[
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                icon: Icon(
+                  roll.visible
+                      ? Icons.photo_library_outlined
+                      : Icons.mail_outline,
+                ),
+                onPressed: busy || (full && roll.state == RollState.ready)
+                    ? null
+                    : () => _act(
+                        () => roll.state == RollState.ready
+                            ? lab.claim(roll.id)
+                            : _view(roll),
+                      ),
+                label: Text(button),
               ),
             ),
+            if (hasNegative && roll.visible) ...[
+              const SizedBox(height: 12),
+              const Divider(),
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'เนกาทีฟ',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xff594532),
+                      ),
+                    ),
+                  ),
+                  PopupMenuButton<String>(
+                    tooltip: 'ตัวเลือกเนกาทีฟ',
+                    enabled: !busy,
+                    onSelected: (_) => _act(() => _discard(roll, number)),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(
+                        value: 'discard',
+                        child: Text(
+                          'ทิ้งเนกาทีฟ',
+                          style: TextStyle(color: Color(0xffac3818)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: busy
+                          ? null
+                          : () => _act(
+                              () => _visit(
+                                NegativeStrip(
+                                  lab: lab,
+                                  roll: roll,
+                                  number: number,
+                                ),
+                              ),
+                            ),
+                      child: const Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.local_movies_outlined),
+                          Text('ส่องเนกาทีฟ', textAlign: TextAlign.center),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: busy ? null : () => _act(() => _copy(roll)),
+                      child: const Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.add_photo_alternate_outlined),
+                          Text('อัดเพิ่ม'),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
         ],
       ),
     );
@@ -247,22 +346,9 @@ class _LabPanelState extends State<LabPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'แล็บ',
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-            ),
-            OutlinedButton.icon(
-              onPressed: busy
-                  ? null
-                  : () => _act(() => _visit(AlbumsPage(lab: lab))),
-              icon: const Icon(Icons.photo_album_outlined),
-              label: const Text('อัลบั้ม'),
-            ),
-          ],
+        Text(
+          'ห้องล้างฟิล์ม',
+          style: Theme.of(context).textTheme.headlineMedium,
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
@@ -276,20 +362,66 @@ class _LabPanelState extends State<LabPanel> {
         if (_working) const LinearProgressIndicator(),
         if (items.isEmpty)
           const Padding(
-            padding: EdgeInsets.symmetric(vertical: 20),
-            child: Text('ยังไม่มีม้วนที่ส่งล้าง'),
+            padding: EdgeInsets.symmetric(vertical: 40),
+            child: Column(
+              children: [
+                Icon(
+                  Icons.markunread_mailbox_outlined,
+                  size: 52,
+                  color: Color(0xffac3818),
+                ),
+                SizedBox(height: 14),
+                Text(
+                  'ยังไม่มีม้วนที่ส่งล้าง',
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+                ),
+                Text('ถ่ายไว้สักรูป แล้วส่งม้วนแรกมาที่นี่'),
+              ],
+            ),
           ),
         for (final (index, roll) in items) _roll(index + 1, roll),
-        const SizedBox(height: 16),
-        OutlinedButton(
-          onPressed: busy ? null : widget.onCamera,
-          child: Text(
-            widget.rolls.any((r) => r.submittedAtUtc == null)
-                ? 'กลับไปที่ม้วนเดิม'
-                : 'ไปเริ่มม้วนใหม่',
-          ),
-        ),
       ],
+    );
+  }
+}
+
+class _Countdown extends StatefulWidget {
+  const _Countdown({super.key, required this.due});
+  final DateTime due;
+
+  @override
+  State<_Countdown> createState() => _CountdownState();
+}
+
+class _CountdownState extends State<_Countdown> {
+  late final Timer timer;
+  @override
+  void initState() {
+    super.initState();
+    timer = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final left = (widget.due.difference(DateTime.now()).inMilliseconds / 1000)
+        .ceil()
+        .clamp(0, 999999);
+    String two(int n) => n.toString().padLeft(2, '0');
+    return Text(
+      left == 0
+          ? 'กำลังตรวจสถานะซอง…'
+          : 'กำลังล้าง · เหลือ ${two(left ~/ 60)}:${two(left % 60)} นาที',
+      style: const TextStyle(
+        color: Color(0xff993417),
+        fontWeight: FontWeight.w600,
+        fontSize: 16,
+      ),
     );
   }
 }

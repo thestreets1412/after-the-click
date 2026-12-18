@@ -44,6 +44,12 @@ kotlin {
     }
 }
 
+dependencies {
+    // Keep in sync with camera_android_camerax.
+    implementation("androidx.camera:camera-camera2:1.6.2")
+    implementation("androidx.camera:camera-lifecycle:1.6.2")
+}
+
 flutter {
     source = "../.."
 }

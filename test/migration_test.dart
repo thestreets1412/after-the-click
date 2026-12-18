@@ -79,7 +79,17 @@ void main() {
       final next = sqlite3.open(file.path);
       try {
         expect(old.userVersion, 1);
-        expect(next.userVersion, 2);
+        expect(next.userVersion, 4);
+        expect(
+          next.select("SELECT label FROM rolls WHERE id='yes'").single['label'],
+          '',
+        );
+        expect(
+          next
+              .select("SELECT design FROM prints WHERE id='a'")
+              .single['design'],
+          '',
+        );
         expect(
           next.select('SELECT cover_id FROM albums').single['cover_id'],
           isNull,
@@ -99,9 +109,13 @@ void main() {
           'envelopes',
           'negatives',
         ]) {
+          final columns = old
+              .select('PRAGMA table_info($table)')
+              .map((r) => r['name'])
+              .join(',');
           expect(
             next
-                .select('SELECT * FROM $table ORDER BY rowid')
+                .select('SELECT $columns FROM $table ORDER BY rowid')
                 .map((r) => r.values.toList())
                 .toList(),
             old

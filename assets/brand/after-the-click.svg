@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>After the Click — Last light</title>
+  <rect width="1024" height="1024" fill="#B53F20"/>
+  <g transform="rotate(-8 512 512)">
+    <path fill="#FFF0CD" d="M208 283h94v-31q0-22-22-22h-50q-22 0-22 22zM243 309h108l33-54q11-18 34-18h184q24 0 36 18l33 54h110q94 0 94 94v297q0 94-94 94H243q-94 0-94-94V403q0-94 94-94"/>
+    <circle fill="#203B38" cx="512" cy="543" r="215"/>
+    <circle fill="#B53F20" cx="512" cy="543" r="166"/>
+    <g transform="rotate(8 512 543)">
+      <path fill="#FFBF61" d="M404 550a108 108 0 1 1 216 0z"/>
+      <path fill="#203B38" d="M322 548h380v60H322z"/>
+      <path fill="#FFF0CD" d="M361 550h302l-13 24H374z"/>
+      <path fill="#203B38" d="M369 605h286a156 156 0 0 1-286 0"/>
+      <path fill="#FFBF61" d="M426 604h172l-17 20H443zm45 42h82l-11 15h-60z"/>
+    </g>
+    <circle cx="239" cy="407" r="32" fill="#B53F20"/>
+    <path fill="#203B38" d="M767 343q6 57 62 66-55 5-62 66-9-58-62-66 55-10 62-66"/>
+  </g>
+</svg>

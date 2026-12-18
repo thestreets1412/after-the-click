@@ -1,7 +1,7 @@
 name: after_the_click
 description: Offline film camera, lab and albums for After the Click.
 publish_to: none
-version: 0.4.0+4
+version: 0.4.3+7
 environment:
   sdk: ^3.14.0
   flutter: '>=3.50.0'
@@ -18,6 +18,8 @@ dependencies:
   synchronized: ^3.6.1
   camera: ^0.12.2
   material_ui: ^1.14.0
+  bluetooth_low_energy: ^6.2.1
+  cryptography: ^2.9.0
 
 dev_dependencies:
   flutter_test:
@@ -28,3 +30,26 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/brand/mark.png
+    - assets/fonts/Mali/OFL.txt
+    - assets/fonts/Itim/OFL.txt
+    - assets/fonts/Sriracha/OFL.txt
+    - assets/fonts/Charm/OFL.txt
+    - assets/fonts/Pridi/OFL.txt
+  fonts:
+    - family: Mali
+      fonts:
+        - asset: assets/fonts/Mali/Mali-Regular.ttf
+    - family: Itim
+      fonts:
+        - asset: assets/fonts/Itim/Itim-Regular.ttf
+    - family: Sriracha
+      fonts:
+        - asset: assets/fonts/Sriracha/Sriracha-Regular.ttf
+    - family: Charm
+      fonts:
+        - asset: assets/fonts/Charm/Charm-Regular.ttf
+    - family: Pridi
+      fonts:
+        - asset: assets/fonts/Pridi/Pridi-Regular.ttf

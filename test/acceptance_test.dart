@@ -19,7 +19,8 @@ void main() {
   late int sequence;
 
   String operation() => (++sequence).toRadixString(16).padLeft(32, '0');
-  Future<LocalLab> connect() => LocalLab.open(root, clock: Clock(() => now));
+  Future<LocalLab> connect() =>
+      LocalLab.open(root, clock: Clock(() => now), startingFilm: 10);
 
   setUp(() async {
     sequence = 0;
@@ -182,6 +183,7 @@ void main() {
     () async {
       final rolls = <String>[];
       for (var i = 0; i < 11; i++) {
+        if (i == 10) await lab.purchase(Product.film);
         final id = await shoot(1);
         await lab.submit(id);
         rolls.add(id);

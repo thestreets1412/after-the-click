@@ -1,4 +1,7 @@
 import 'dart:io';
+
+import 'film.dart';
+
 import 'dart:isolate';
 import 'dart:typed_data';
 
@@ -28,11 +31,13 @@ class AssetFiles {
 
   // Pass only pixels and strings to workers. The database and storage lease
   // remain on the owning isolate, including during recovery.
-  static Future<(Uint8List, String)> prepareCapture(Uint8List input) =>
-      Isolate.run(() {
-        final clean = normalize(input);
-        return (clean, digest(clean));
-      });
+  static Future<(Uint8List, String)> prepareCapture(
+    Uint8List input, [
+    FilmLook look = const FilmLook(),
+  ]) => Isolate.run(() {
+    final clean = normalize(input, look);
+    return (clean, digest(clean));
+  });
 
   static Future<void> _checkPng(Uint8List bytes, [String? expected]) =>
       Isolate.run(() {
@@ -79,10 +84,14 @@ class AssetFiles {
 
   /// Keep only oriented pixels. Reconstruct the raster to avoid copying EXIF,
   /// GPS, embedded thumbnails, comments or profiles into the stored PNG.
-  static Uint8List normalize(Uint8List input) {
+  static Uint8List normalize(
+    Uint8List input, [
+    FilmLook look = const FilmLook(),
+  ]) {
     final oriented = img.bakeOrientation(_decode(input));
     final raster = oriented.convert(format: img.Format.uint8, numChannels: 4);
     final pixels = raster.toUint8List();
+    look.apply(pixels);
     final clean = img.Image.fromBytes(
       width: raster.width,
       height: raster.height,
@@ -90,6 +99,9 @@ class AssetFiles {
       bytesOffset: pixels.offsetInBytes,
       numChannels: 4,
     );
+    if (look.film == Film.nightlife || look.film == Film.sunset) {
+      _lightBloom(clean, look.film == Film.sunset);
+    }
     return img.encodePng(clean);
   }
 
@@ -191,4 +203,58 @@ class AssetFiles {
     final file = await _file(id, staged: false);
     if (await file.exists()) await file.delete();
   }
+}
+
+/// Develop a soft halo around bright points, without lifting the whole frame.
+/// Work at 1/6 scale, then sample bilinearly into the metadata-free raster.
+void _lightBloom(img.Image photo, bool warm) {
+  const step = 6;
+  if (photo.width < 36 || photo.height < 36) return;
+  final glow = img.copyResize(
+    photo,
+    width: photo.width ~/ step,
+    height: photo.height ~/ step,
+    interpolation: img.Interpolation.average,
+  );
+  for (final p in glow) {
+    final strength = warm
+        ? ((p.r - 195) / 60).clamp(0, 1) * ((p.g - p.b + 18) / 80).clamp(0, 1)
+        : ((p.rMaxValueForGlow - 165) / 90).clamp(0, 1);
+    p.setRgb(
+      p.r * strength,
+      p.g * strength * (warm ? .78 : 1),
+      p.b * strength * (warm ? .45 : 1),
+    );
+  }
+  img.gaussianBlur(glow, radius: warm ? 5 : 3);
+  final target = photo.toUint8List();
+  final mask = glow.toUint8List();
+  final gain = warm ? .36 : .52;
+  for (var y = 0; y < photo.height; y++) {
+    final fy = y * (glow.height - 1) / (photo.height - 1);
+    final y0 = fy.floor(), dy = fy - y0;
+    final y1 = y0 + 1 < glow.height ? y0 + 1 : y0;
+    for (var x = 0; x < photo.width; x++) {
+      final fx = x * (glow.width - 1) / (photo.width - 1);
+      final x0 = fx.floor(), dx = fx - x0;
+      final x1 = x0 + 1 < glow.width ? x0 + 1 : x0;
+      for (int c = 0; c < 3; c++) {
+        final a =
+            mask[4 * (y0 * glow.width + x0) + c] * (1 - dx) +
+            mask[4 * (y0 * glow.width + x1) + c] * dx;
+        final b =
+            mask[4 * (y1 * glow.width + x0) + c] * (1 - dx) +
+            mask[4 * (y1 * glow.width + x1) + c] * dx;
+        final i = (y * photo.width + x) * 4 + c;
+        target[i] =
+            (target[i] + (1 - target[i] / 255) * gain * (a * (1 - dy) + b * dy))
+                .round()
+                .clamp(0, 255);
+      }
+    }
+  }
+}
+
+extension on img.Pixel {
+  num get rMaxValueForGlow => r > g ? (r > b ? r : b) : (g > b ? g : b);
 }

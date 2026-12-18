@@ -9,10 +9,12 @@ final class Roll {
     required this.id,
     required this.state,
     required this.count,
+    this.quickDevelopment = false,
+    this.label = '',
     DateTime? submittedAtUtc,
     DateTime? readyAtUtc,
   }) : submittedAtUtc = submittedAtUtc?.toUtc(),
-       readyAtUtc = readyAtUtc?.toUtc() {
+       storedDeadline = readyAtUtc?.toUtc() {
     final validCount = switch (state) {
       RollState.shooting => count >= 0 && count < exposures,
       RollState.full => count == exposures,
@@ -34,10 +36,16 @@ final class Roll {
   static const developmentTime = Duration(hours: 48);
 
   final String id;
+  final String label;
   final RollState state;
   final int count;
   final DateTime? submittedAtUtc;
-  final DateTime? readyAtUtc;
+  // SQLite keeps the original 48-hour timestamp across build switches.
+  final DateTime? storedDeadline;
+  final bool quickDevelopment;
+  static const quickTime = Duration(minutes: 2);
+  DateTime? get readyAtUtc =>
+      quickDevelopment ? submittedAtUtc?.add(quickTime) : storedDeadline;
 
   bool get visible => state == RollState.opened;
 
@@ -47,6 +55,8 @@ final class Roll {
     }
     final next = count + 1;
     return Roll(
+      quickDevelopment: quickDevelopment,
+      label: label,
       id: id,
       state: next == exposures ? RollState.full : RollState.shooting,
       count: next,
@@ -58,6 +68,8 @@ final class Roll {
     if (count == 0) throw StateError('Cannot submit an empty roll');
     final submitted = clock.now().toUtc();
     return Roll(
+      quickDevelopment: quickDevelopment,
+      label: label,
       id: id,
       state: RollState.developing,
       count: count,
@@ -92,6 +104,8 @@ final class Roll {
     state: next,
     count: count,
     submittedAtUtc: submittedAtUtc,
-    readyAtUtc: readyAtUtc,
+    readyAtUtc: storedDeadline,
+    quickDevelopment: quickDevelopment,
+    label: label,
   );
 }

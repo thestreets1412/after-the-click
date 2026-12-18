@@ -12,8 +12,14 @@ import 'package:synchronized/synchronized.dart';
 import 'database.dart' show LabDatabase;
 import 'domain.dart';
 import 'files.dart';
+import 'film.dart';
 
 part 'journal.dart';
+part 'exchange.dart';
+
+enum Product { film, bag, box }
+
+typedef Inventory = ({int stock, int bag, int slots});
 
 enum OperationStatus { pending, done, aborted }
 
@@ -45,6 +51,7 @@ final class LocalLab {
     this._files,
     this._clock,
     this._boxSize,
+    this.quickDevelopment,
     this._checkpoint,
     this._lease,
     this._directory,
@@ -52,7 +59,8 @@ final class LocalLab {
   final LabDatabase _db;
   final AssetFiles _files;
   final Clock _clock;
-  final int _boxSize;
+  int _boxSize;
+  final bool quickDevelopment;
   final void Function(Checkpoint)? _checkpoint;
   final RandomAccessFile _lease;
   final String _directory;
@@ -66,6 +74,8 @@ final class LocalLab {
     Directory root, {
     Clock clock = const Clock(),
     int boxSize = 10,
+    int startingFilm = 2,
+    bool quickDevelopment = false,
     Future<int> Function()? availableBytes,
     void Function(Checkpoint)? checkpoint,
   }) async {
@@ -84,11 +94,21 @@ final class LocalLab {
         AssetFiles(Directory(dir), availableBytes: availableBytes),
         clock,
         boxSize,
+        quickDevelopment,
         checkpoint,
         lease,
         dir,
       );
+      if (startingFilm < 0 || startingFilm > 10) {
+        throw ArgumentError.value(startingFilm);
+      }
+      await lab._exec('INSERT OR IGNORE INTO supplies VALUES(1,?,10,?,?)', [
+        startingFilm,
+        boxSize,
+        lab._today,
+      ]);
       await lab._recover();
+      await lab.inventory();
       await lab._refreshAll();
       return lab;
     } catch (_) {
@@ -138,6 +158,52 @@ final class LocalLab {
         : OperationStatus.values.byName(rows.single.read("phase"));
   });
 
+  int get _today {
+    final now = _clock.now().toLocal();
+    return DateTime.utc(now.year, now.month, now.day).millisecondsSinceEpoch ~/
+        Duration.millisecondsPerDay;
+  }
+
+  bool get freeShop =>
+      !const bool.fromEnvironment('dart.vm.product') &&
+      !const bool.fromEnvironment('dart.vm.profile');
+  Future<Inventory> _restock() async {
+    final day = _today;
+    await _exec(
+      'UPDATE supplies SET stock=min(bag,stock+?-last_day),last_day=? WHERE last_day<?',
+      [day, day, day],
+    );
+    final row = await _one('SELECT * FROM supplies');
+    return (
+      stock: row.read<int>('stock'),
+      bag: row.read<int>('bag'),
+      slots: row.read<int>('slots'),
+    );
+  }
+
+  Future<Inventory> inventory() => _run(() async {
+    final state = await _db.transaction(_restock);
+    _boxSize = state.slots;
+    return state;
+  });
+  Future<Inventory> purchase(Product product) => _run(() async {
+    if (!freeShop) throw StateError('Shop unavailable');
+    final state = await _db.transaction(() async {
+      final current = await _restock();
+      if (product == Product.film && current.stock >= current.bag) {
+        throw StateError('Bag full');
+      }
+      await _exec(switch (product) {
+        Product.film => 'UPDATE supplies SET stock=stock+1',
+        Product.bag => 'UPDATE supplies SET bag=bag+5',
+        Product.box => 'UPDATE supplies SET slots=slots+5',
+      });
+      return _restock();
+    });
+    _boxSize = state.slots;
+    return state;
+  });
+
   Future<Roll> startRoll() => _run(
     () => _db.transaction(() async {
       if ((await _rows(
@@ -145,6 +211,9 @@ final class LocalLab {
       )).isNotEmpty) {
         throw StateError('Active roll exists');
       }
+      final bag = await _restock();
+      if (bag.stock == 0) throw StateError('No film');
+      await _exec('UPDATE supplies SET stock=stock-1');
       final id = _id();
       await _exec("INSERT INTO rolls (id,state) VALUES (?,'shooting')", [id]);
       return _load(id);
@@ -166,9 +235,11 @@ final class LocalLab {
     return Roll(
       id: id,
       state: RollState.values.byName(row.read('state')),
+      label: row.read('label'),
       count: row.read('exposures'),
       submittedAtUtc: stamp('submitted_us'),
       readyAtUtc: stamp('ready_us'),
+      quickDevelopment: quickDevelopment,
     );
   }
 
@@ -176,7 +247,7 @@ final class LocalLab {
       _exec('UPDATE rolls SET state=?,submitted_us=?,ready_us=? WHERE id=?', [
         r.state.name,
         r.submittedAtUtc?.microsecondsSinceEpoch,
-        r.readyAtUtc?.microsecondsSinceEpoch,
+        r.storedDeadline?.microsecondsSinceEpoch,
         r.id,
       ]);
   Future<Roll> _refresh(String id) => _db.transaction(() async {
@@ -238,11 +309,16 @@ final class LocalLab {
     });
   });
 
-  Future<void> capture(String id, String operationId, Uint8List bytes) {
+  Future<void> capture(
+    String id,
+    String operationId,
+    Uint8List bytes, {
+    FilmLook look = const FilmLook(),
+  }) {
     final snapshot = Uint8List.fromList(bytes);
     return _run(() async {
       final key = _clientKey(operationId);
-      final (clean, hash) = await AssetFiles.prepareCapture(snapshot);
+      final (clean, hash) = await AssetFiles.prepareCapture(snapshot, look);
       final target = '$id:$hash';
       if (await _alreadyDone(key, 'capture', target)) return;
       final r = (await _load(id)).capture();
@@ -291,6 +367,7 @@ final class LocalLab {
         final key = _clientKey(operationId);
         final target = '$id:$ordinal';
         if (await _alreadyDone(key, 'copy', target)) return;
+        await _unlockedRoll(id);
         if (!await _rights(id)) throw StateError('No reprint rights');
         final row = await _one(
           'SELECT f.id,a.size_bytes,a.digest FROM frames f JOIN assets a ON a.id=f.source_id WHERE f.roll_id=? AND f.ordinal=?',
@@ -324,7 +401,7 @@ final class LocalLab {
   Future<List<PrintInfo>> prints(String id) => _run(() async {
     if (!(await _load(id)).visible) throw StateError('Envelope not opened');
     final rows = await _rows(
-      'SELECT p.id,p.album_id,p.note,f.ordinal FROM prints p JOIN frames f ON f.id=p.frame_id WHERE f.roll_id=? ORDER BY f.ordinal,p.rowid',
+      'SELECT p.id,p.album_id,p.note,f.ordinal FROM prints p JOIN frames f ON f.id=p.frame_id WHERE f.roll_id=? AND p.id NOT IN (SELECT item FROM transfers WHERE phase=\'sending\') ORDER BY f.ordinal,p.rowid',
       [id],
     );
     return rows.map(_info).toList();
@@ -358,7 +435,7 @@ final class LocalLab {
       '''
       SELECT p.id,p.album_id,p.note,f.ordinal,f.roll_id FROM prints p
       JOIN frames f ON f.id=p.frame_id JOIN rolls r ON r.id=f.roll_id
-      WHERE p.album_id=? AND r.state='opened' ORDER BY p.rowid''',
+      WHERE p.album_id=? AND r.state='opened' AND p.id NOT IN (SELECT item FROM transfers WHERE phase='sending') ORDER BY p.rowid''',
       [albumId],
     );
     return [
@@ -375,7 +452,7 @@ final class LocalLab {
   Future<QueryRow> _print(String id) => _one(
     '''SELECT p.*,f.roll_id,f.ordinal FROM prints p
     JOIN frames f ON f.id=p.frame_id JOIN rolls r ON r.id=f.roll_id
-    WHERE p.id=? AND r.state='opened' ''',
+    WHERE p.id=? AND r.state='opened' AND p.id NOT IN (SELECT item FROM transfers WHERE phase='sending') ''',
     [id],
   );
   Future<Uint8List> readPrint(String id) =>
@@ -408,6 +485,68 @@ final class LocalLab {
       ]);
     }
   });
+
+  Future<void> nameRoll(String id, String title) => _run(() async {
+    await _load(id);
+    await _exec('UPDATE rolls SET label=? WHERE id=?', [title.trim(), id]);
+  });
+
+  Future<Uint8List> negativeFrame(String id, int ordinal) => _run(() async {
+    if (!await _rights(id)) throw StateError('Negative unavailable');
+    final row = await _one(
+      'SELECT source_id FROM frames WHERE roll_id=? AND ordinal=?',
+      [id, ordinal.toString()],
+    );
+    return _asset(row.read('source_id'));
+  });
+
+  Future<String> printDesign(String id) =>
+      _run(() async => (await _print(id)).read<String>('design'));
+
+  Future<void> saveBack(String id, String note, String design) =>
+      _run(() async {
+        await _print(id);
+        await _exec('UPDATE prints SET note=?,design=? WHERE id=?', [
+          note,
+          design,
+          id,
+        ]);
+      });
+
+  Future<void> renameAlbum(String id, String title) => _run(() async {
+    if (title.trim().isEmpty) throw ArgumentError('Empty album title');
+    await _one('SELECT id FROM albums WHERE id=?', [id]);
+    await _exec('UPDATE albums SET title=? WHERE id=?', [title.trim(), id]);
+  });
+
+  Future<void> discardAlbum(String id, Set<String> confirmed) {
+    final expected = Set<String>.of(confirmed);
+    return _run(
+      () => _atomic(() async {
+        await _one('SELECT id FROM albums WHERE id=?', [id]);
+        final rows = await _rows('SELECT id FROM prints WHERE album_id=?', [
+          id,
+        ]);
+        if (rows.length != expected.length ||
+            rows.any((r) => !expected.contains(r.read<String>('id')))) {
+          throw StateError('Album changed');
+        }
+        if ((await _rows(
+          "SELECT 1 FROM transfers t JOIN prints p ON t.item=p.id WHERE p.album_id=? AND t.phase='sending'",
+          [id],
+        )).isNotEmpty) {
+          throw StateError('Transfer pending');
+        }
+        // The existing recovery queue retains renders shared by surviving copies.
+        await _exec(
+          'INSERT OR IGNORE INTO cleanup SELECT render_id FROM prints WHERE album_id=?',
+          [id],
+        );
+        await _exec('DELETE FROM prints WHERE album_id=?', [id]);
+        await _exec('DELETE FROM albums WHERE id=?', [id]);
+      }),
+    );
+  }
 
   Future<void> writeNote(String id, String note) => _run(() async {
     await _print(id);
@@ -461,6 +600,7 @@ final class LocalLab {
   Future<void> discardNegative(String id) => _run(
     () => _atomic(() async {
       if (!(await _load(id)).visible) throw StateError('Envelope not opened');
+      await _unlockedRoll(id);
       if (!await _rights(id)) return;
       // Do not destroy a good source if a kept print needs repair.
       for (final row in await _rows(

@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -19,6 +21,7 @@ Future<LocalLab> _openLab() async {
   if (root == null || root.isEmpty) throw StateError('Storage unavailable');
   return LocalLab.open(
     Directory(root),
+    quickDevelopment: kDebugMode,
     availableBytes: () async =>
         (await _host.invokeMethod<int>('availableBytes'))!,
   );

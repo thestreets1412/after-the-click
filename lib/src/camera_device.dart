@@ -13,6 +13,12 @@ abstract interface class CameraDevice {
   Future<void> openSettings();
 }
 
+abstract interface class FocusDevice {
+  bool get manualFocus;
+  Future<void> focusAt(Offset? point);
+  Future<void> focusLens(double? position);
+}
+
 class CameraPermissionDenied implements Exception {
   const CameraPermissionDenied();
 }
@@ -20,10 +26,35 @@ class CameraPermissionDenied implements Exception {
 /// The screen starts the camera only while foregrounded and on the camera tab.
 /// Serialize release with initialization (including permission dialogs) and
 /// image reads so that a resume cannot race a previous controller's disposal.
-final class MobileCameraDevice implements CameraDevice {
+final class MobileCameraDevice implements CameraDevice, FocusDevice {
   static const _host = MethodChannel('after_the_click/host');
   final _lock = Lock();
   CameraController? _controller;
+  @override
+  bool manualFocus = false;
+
+  @override
+  Future<void> focusLens(double? position) => _lock.synchronized(() async {
+    final controller = _controller;
+    if (controller == null || !manualFocus) throw StateError('Unavailable');
+    final ok = await _host
+        .invokeMethod<bool>('focusLens', {
+          'id': controller.description.name,
+          'position': position,
+        })
+        .timeout(const Duration(seconds: 3));
+    if (ok != true) throw StateError('Lens unavailable');
+  });
+
+  @override
+  Future<void> focusAt(Offset? point) => _lock.synchronized(() async {
+    final c = _controller;
+    if (c == null || !c.value.focusPointSupported) {
+      throw StateError('No autofocus point');
+    }
+    await c.setFocusMode(FocusMode.auto);
+    await c.setFocusPoint(point);
+  });
 
   @override
   Future<void> start() => _lock.synchronized(() async {
@@ -47,6 +78,17 @@ final class MobileCameraDevice implements CameraDevice {
       );
       try {
         await controller.initialize();
+        manualFocus = false;
+        try {
+          manualFocus =
+              await _host.invokeMethod<bool>('focusLens', {
+                'id': camera.name,
+                'probe': true,
+              }) ==
+              true;
+        } on Exception {
+          /* Tap focus can still work independently. */
+        }
         _controller = controller;
       } catch (_) {
         await controller.dispose();

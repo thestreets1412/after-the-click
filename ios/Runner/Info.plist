@@ -24,6 +24,8 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>ส่งและรับรูปอัดพร้อมข้อความกับเพื่อนที่อยู่ใกล้ผ่าน Bluetooth</string>
 	<key>NSCameraUsageDescription</key>
 	<string>ใช้กล้องเพื่อถ่ายรูปลงม้วนฟิล์มส่วนตัวในเครื่องนี้</string>
 	<key>LSRequiresIPhoneOS</key>

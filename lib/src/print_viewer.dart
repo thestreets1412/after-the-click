@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'albums_page.dart' show showCreateAlbumDialog;
 import 'files.dart';
 import 'lab.dart';
+import 'transfer_page.dart';
+import 'print_back.dart';
 
 /// Only reads through LocalLab, including when launched from an album.
 class PrintViewer extends StatefulWidget {
@@ -33,6 +35,7 @@ class _PrintViewerState extends State<PrintViewer> {
   AlbumPrintInfo get _item => _items[_index];
   PrintInfo get _print => _item.print;
   Uint8List? _pixels;
+  BackDesign _design = BackDesign();
   bool _back = false, _busy = false, _rights = false;
   String? _error;
   final _retryKeys = <String, String>{};
@@ -91,6 +94,7 @@ class _PrintViewerState extends State<PrintViewer> {
     _index = index;
     if (!keepSide) _back = false;
     _pixels = null;
+    _design = BackDesign.decode(await lab.printDesign(_print.id));
     _rights = await lab.canReprint(_item.rollId);
     try {
       _pixels = await lab.readPrint(_print.id);
@@ -102,13 +106,54 @@ class _PrintViewerState extends State<PrintViewer> {
   }
 
   Future<void> _edit() async {
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (_) => _NoteDialog(lab: lab, print: _print),
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => BackEditor(lab: lab, print: _print, initial: _design),
+      ),
     );
     if (saved == true) await _load(_print.id);
   }
 
+  bool _canStep(int step) =>
+      _index + step >= 0 && _index + step < _items.length;
+  void _step(int step) {
+    if (_canStep(step)) _run(() => _show(_index + step));
+  }
+
+  Future<void> _full() async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, update) => FullPrint(
+            key: ValueKey(_print.id),
+            showBack: _back,
+            front: Image.memory(
+              _pixels!,
+              fit: BoxFit.contain,
+              width: double.infinity,
+              height: double.infinity,
+              semanticLabel: 'ภาพเฟรม ${_print.ordinal}',
+            ),
+            back: PrintBack(note: _print.note, design: _design),
+            step: (step) async {
+              if (_busy || !_canStep(step)) return;
+              await _run(() => _show(_index + step));
+              if (!ctx.mounted) return;
+              if (_error != null) {
+                Navigator.pop(ctx);
+                return;
+              }
+              update(() {});
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  double _drag = 0;
   Future<void> _move() async {
     final albums = await lab.albums();
     if (!mounted) return;
@@ -234,7 +279,32 @@ class _PrintViewerState extends State<PrintViewer> {
   Widget build(BuildContext context) {
     final album = widget.albumId != null;
     return Scaffold(
-      appBar: AppBar(title: Text(album ? 'รูปในอัลบั้ม' : 'รูปในซอง')),
+      appBar: AppBar(
+        title: Text(album ? 'รูปในอัลบั้ม' : 'รูปในซอง'),
+        actions: [
+          if (!_busy && _error == null && _items.isNotEmpty)
+            IconButton(
+              onPressed: () => _run(() async {
+                final id = _print.id;
+                await Navigator.push<void>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => TransferPage(lab: lab, item: id),
+                  ),
+                );
+                await _load(id);
+              }),
+              icon: const Icon(Icons.bluetooth),
+              tooltip: 'ส่งให้เพื่อน',
+            ),
+          if (!_busy && _error == null && _items.isNotEmpty)
+            IconButton(
+              tooltip: 'ดูเต็มจอ',
+              onPressed: _full,
+              icon: const Icon(Icons.fullscreen),
+            ),
+        ],
+      ),
       body: SafeArea(
         child: Center(
           child: _busy
@@ -293,43 +363,50 @@ class _PrintViewerState extends State<PrintViewer> {
               ),
             ],
           ),
-          Card(
-            color: Colors.white,
-            shape: const RoundedRectangleBorder(),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: SizedBox(
-                height: MediaQuery.sizeOf(context).height * .43,
-                child: _back
-                    ? Column(
-                        children: [
-                          Expanded(
-                            child: SingleChildScrollView(
-                              child: Text(
-                                _print.note.isEmpty
-                                    ? 'ด้านหลังยังว่าง'
-                                    : _print.note,
-                                style: const TextStyle(
-                                  color: Color(0xff292621),
-                                  fontSize: 19,
-                                  height: 1.6,
-                                ),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _full,
+            onDoubleTap: () => setState(() => _back = !_back),
+            onHorizontalDragStart: (_) => _drag = 0,
+            onHorizontalDragUpdate: (d) => _drag += d.delta.dx,
+            onHorizontalDragEnd: (d) {
+              if (_drag.abs() > 42 ||
+                  d.velocity.pixelsPerSecond.dx.abs() > 350) {
+                _step(_drag < 0 ? 1 : -1);
+              }
+            },
+            child: Card(
+              color: _back ? const Color(0xfffff9e9) : Colors.white,
+              elevation: 5,
+              shadowColor: const Color(0x88443522),
+              shape: const RoundedRectangleBorder(),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+                child: SizedBox(
+                  height: MediaQuery.sizeOf(context).height * .43,
+                  child: _back
+                      ? Column(
+                          children: [
+                            Expanded(
+                              child: PrintBack(
+                                note: _print.note,
+                                design: _design,
                               ),
                             ),
-                          ),
-                          TextButton.icon(
-                            onPressed: () => _run(_edit),
-                            icon: const Icon(Icons.edit_outlined),
-                            label: const Text('เขียนข้อความ'),
-                          ),
-                        ],
-                      )
-                    : Image.memory(
-                        _pixels!,
-                        key: const ValueKey('print-front'),
-                        fit: BoxFit.contain,
-                        semanticLabel: 'ภาพเฟรม ${_print.ordinal}',
-                      ),
+                            TextButton.icon(
+                              onPressed: () => _run(_edit),
+                              icon: const Icon(Icons.edit_outlined),
+                              label: const Text('เขียนข้อความ'),
+                            ),
+                          ],
+                        )
+                      : Image.memory(
+                          _pixels!,
+                          key: const ValueKey('print-front'),
+                          fit: BoxFit.contain,
+                          semanticLabel: 'ภาพเฟรม ${_print.ordinal}',
+                        ),
+                ),
               ),
             ),
           ),
@@ -374,70 +451,4 @@ class _PrintViewerState extends State<PrintViewer> {
       ),
     );
   }
-}
-
-class _NoteDialog extends StatefulWidget {
-  const _NoteDialog({required this.lab, required this.print});
-  final LocalLab lab;
-  final PrintInfo print;
-
-  @override
-  State<_NoteDialog> createState() => _NoteDialogState();
-}
-
-class _NoteDialogState extends State<_NoteDialog> {
-  late final _text = TextEditingController(text: widget.print.note);
-  bool _saving = false;
-  bool _failed = false;
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    if (_saving) return;
-    setState(() => _saving = true);
-    try {
-      await widget.lab.writeNote(widget.print.id, _text.text);
-      if (mounted) Navigator.pop(context, true);
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _failed = true;
-          _saving = false;
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !_saving,
-    child: AlertDialog(
-      scrollable: true,
-      title: const Text('ข้อความหลังรูป'),
-      content: TextField(
-        controller: _text,
-        autofocus: true,
-        enabled: !_saving,
-        minLines: 2,
-        maxLines: 5,
-        decoration: InputDecoration(
-          errorText: _failed ? 'ตรวจพื้นที่ว่างแล้วลองอีกครั้ง' : null,
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: _saving ? null : () => Navigator.pop(context),
-          child: const Text('ยกเลิก'),
-        ),
-        FilledButton(
-          onPressed: _saving ? null : _save,
-          child: const Text('บันทึก'),
-        ),
-      ],
-    ),
-  );
 }

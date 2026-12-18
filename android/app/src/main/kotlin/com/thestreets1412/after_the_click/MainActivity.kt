@@ -1,5 +1,15 @@
 package com.thestreets1412.after_the_click
 
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CaptureRequest
+import androidx.camera.camera2.interop.Camera2CameraControl
+import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.CaptureRequestOptions
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop
+import androidx.camera.core.CameraSelector
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.core.content.ContextCompat
+import io.flutter.plugin.common.MethodCall
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -48,6 +58,46 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    // Reuse the plugin's lifecycle camera. Never open a second CameraDevice.
+    @androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
+    private fun focusLens(call: MethodCall, result: MethodChannel.Result) {
+        val id = requireNotNull(call.argument<String>("id"))
+        val distance = call.argument<Double>("position")
+        val provider = ProcessCameraProvider.getInstance(this).get()
+        val info = provider.availableCameraInfos.first { Camera2CameraInfo.from(it).cameraId == id }
+        val optics = Camera2CameraInfo.from(info)
+        val nearest = optics.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f
+        val modes = optics.getCameraCharacteristic(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)
+        val manual = optics.getCameraCharacteristic(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)
+            ?.contains(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR) == true
+        if (!manual || nearest <= 0f || modes?.contains(CaptureRequest.CONTROL_AF_MODE_OFF) != true) {
+            result.success(false)
+            return
+        }
+        if (call.argument<Boolean>("probe") == true) {
+            result.success(true)
+            return
+        }
+        val selector = CameraSelector.Builder().addCameraFilter { cameras ->
+            cameras.filter { Camera2CameraInfo.from(it).cameraId == id }
+        }.build()
+        val camera = provider.bindToLifecycle(this, selector)
+        val control = Camera2CameraControl.from(camera.cameraControl)
+        val future = if (distance == null) control.clearCaptureRequestOptions()
+        else control.addCaptureRequestOptions(CaptureRequestOptions.Builder()
+            .setCaptureRequestOption(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
+            .setCaptureRequestOption(CaptureRequest.LENS_FOCUS_DISTANCE, nearest * (1f - distance.toFloat().coerceIn(0f,1f)))
+            .build())
+        future.addListener({
+            try {
+                future.get()
+                result.success(true)
+            } catch (_: Exception) {
+                result.error("focus_failed", "Lens unavailable", null)
+            }
+        }, ContextCompat.getMainExecutor(this))
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "after_the_click/reminders")
@@ -86,6 +136,7 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 try {
                     when (call.method) {
+                        "focusLens" -> focusLens(call, result)
                         "prepareStorage" -> {
                             // CameraX may leave an unprocessed JPEG if the process dies.
                             // Only inspect its own filename pattern before starting the camera.

@@ -48,8 +48,24 @@ class Rolls extends Table with TableInfo<Rolls, Roll> {
     requiredDuringInsert: false,
     $customConstraints: '',
   );
+  static const VerificationMeta _labelMeta = const VerificationMeta('label');
+  late final GeneratedColumn<String> label = GeneratedColumn<String>(
+    'label',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT \'\'',
+    defaultValue: const CustomExpression('\'\''),
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, state, submittedUs, readyUs];
+  List<GeneratedColumn> get $columns => [
+    id,
+    state,
+    submittedUs,
+    readyUs,
+    label,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -90,6 +106,12 @@ class Rolls extends Table with TableInfo<Rolls, Roll> {
         readyUs.isAcceptableOrUnknown(data['ready_us']!, _readyUsMeta),
       );
     }
+    if (data.containsKey('label')) {
+      context.handle(
+        _labelMeta,
+        label.isAcceptableOrUnknown(data['label']!, _labelMeta),
+      );
+    }
     return context;
   }
 
@@ -115,6 +137,10 @@ class Rolls extends Table with TableInfo<Rolls, Roll> {
         DriftSqlType.int,
         data['${effectivePrefix}ready_us'],
       ),
+      label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}label'],
+      )!,
     );
   }
 
@@ -136,11 +162,13 @@ class Roll extends DataClass implements Insertable<Roll> {
   final String state;
   final int? submittedUs;
   final int? readyUs;
+  final String label;
   const Roll({
     required this.id,
     required this.state,
     this.submittedUs,
     this.readyUs,
+    required this.label,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -153,6 +181,7 @@ class Roll extends DataClass implements Insertable<Roll> {
     if (!nullToAbsent || readyUs != null) {
       map['ready_us'] = Variable<int>(readyUs);
     }
+    map['label'] = Variable<String>(label);
     return map;
   }
 
@@ -166,6 +195,7 @@ class Roll extends DataClass implements Insertable<Roll> {
       readyUs: readyUs == null && nullToAbsent
           ? const Value.absent()
           : Value(readyUs),
+      label: Value(label),
     );
   }
 
@@ -179,6 +209,7 @@ class Roll extends DataClass implements Insertable<Roll> {
       state: serializer.fromJson<String>(json['state']),
       submittedUs: serializer.fromJson<int?>(json['submitted_us']),
       readyUs: serializer.fromJson<int?>(json['ready_us']),
+      label: serializer.fromJson<String>(json['label']),
     );
   }
   @override
@@ -189,6 +220,7 @@ class Roll extends DataClass implements Insertable<Roll> {
       'state': serializer.toJson<String>(state),
       'submitted_us': serializer.toJson<int?>(submittedUs),
       'ready_us': serializer.toJson<int?>(readyUs),
+      'label': serializer.toJson<String>(label),
     };
   }
 
@@ -197,11 +229,13 @@ class Roll extends DataClass implements Insertable<Roll> {
     String? state,
     Value<int?> submittedUs = const Value.absent(),
     Value<int?> readyUs = const Value.absent(),
+    String? label,
   }) => Roll(
     id: id ?? this.id,
     state: state ?? this.state,
     submittedUs: submittedUs.present ? submittedUs.value : this.submittedUs,
     readyUs: readyUs.present ? readyUs.value : this.readyUs,
+    label: label ?? this.label,
   );
   Roll copyWithCompanion(RollsCompanion data) {
     return Roll(
@@ -211,6 +245,7 @@ class Roll extends DataClass implements Insertable<Roll> {
           ? data.submittedUs.value
           : this.submittedUs,
       readyUs: data.readyUs.present ? data.readyUs.value : this.readyUs,
+      label: data.label.present ? data.label.value : this.label,
     );
   }
 
@@ -220,13 +255,14 @@ class Roll extends DataClass implements Insertable<Roll> {
           ..write('id: $id, ')
           ..write('state: $state, ')
           ..write('submittedUs: $submittedUs, ')
-          ..write('readyUs: $readyUs')
+          ..write('readyUs: $readyUs, ')
+          ..write('label: $label')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, state, submittedUs, readyUs);
+  int get hashCode => Object.hash(id, state, submittedUs, readyUs, label);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -234,7 +270,8 @@ class Roll extends DataClass implements Insertable<Roll> {
           other.id == this.id &&
           other.state == this.state &&
           other.submittedUs == this.submittedUs &&
-          other.readyUs == this.readyUs);
+          other.readyUs == this.readyUs &&
+          other.label == this.label);
 }
 
 class RollsCompanion extends UpdateCompanion<Roll> {
@@ -242,12 +279,14 @@ class RollsCompanion extends UpdateCompanion<Roll> {
   final Value<String> state;
   final Value<int?> submittedUs;
   final Value<int?> readyUs;
+  final Value<String> label;
   final Value<int> rowid;
   const RollsCompanion({
     this.id = const Value.absent(),
     this.state = const Value.absent(),
     this.submittedUs = const Value.absent(),
     this.readyUs = const Value.absent(),
+    this.label = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   RollsCompanion.insert({
@@ -255,6 +294,7 @@ class RollsCompanion extends UpdateCompanion<Roll> {
     required String state,
     this.submittedUs = const Value.absent(),
     this.readyUs = const Value.absent(),
+    this.label = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        state = Value(state);
@@ -263,6 +303,7 @@ class RollsCompanion extends UpdateCompanion<Roll> {
     Expression<String>? state,
     Expression<int>? submittedUs,
     Expression<int>? readyUs,
+    Expression<String>? label,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -270,6 +311,7 @@ class RollsCompanion extends UpdateCompanion<Roll> {
       if (state != null) 'state': state,
       if (submittedUs != null) 'submitted_us': submittedUs,
       if (readyUs != null) 'ready_us': readyUs,
+      if (label != null) 'label': label,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -279,6 +321,7 @@ class RollsCompanion extends UpdateCompanion<Roll> {
     Value<String>? state,
     Value<int?>? submittedUs,
     Value<int?>? readyUs,
+    Value<String>? label,
     Value<int>? rowid,
   }) {
     return RollsCompanion(
@@ -286,6 +329,7 @@ class RollsCompanion extends UpdateCompanion<Roll> {
       state: state ?? this.state,
       submittedUs: submittedUs ?? this.submittedUs,
       readyUs: readyUs ?? this.readyUs,
+      label: label ?? this.label,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -305,6 +349,9 @@ class RollsCompanion extends UpdateCompanion<Roll> {
     if (readyUs.present) {
       map['ready_us'] = Variable<int>(readyUs.value);
     }
+    if (label.present) {
+      map['label'] = Variable<String>(label.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -318,6 +365,7 @@ class RollsCompanion extends UpdateCompanion<Roll> {
           ..write('state: $state, ')
           ..write('submittedUs: $submittedUs, ')
           ..write('readyUs: $readyUs, ')
+          ..write('label: $label, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2220,6 +2268,16 @@ class Prints extends Table with TableInfo<Prints, Print> {
     $customConstraints: 'NOT NULL DEFAULT \'\'',
     defaultValue: const CustomExpression('\'\''),
   );
+  static const VerificationMeta _designMeta = const VerificationMeta('design');
+  late final GeneratedColumn<String> design = GeneratedColumn<String>(
+    'design',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT \'\'',
+    defaultValue: const CustomExpression('\'\''),
+  );
   static const VerificationMeta _originMeta = const VerificationMeta('origin');
   late final GeneratedColumn<String> origin = GeneratedColumn<String>(
     'origin',
@@ -2246,6 +2304,7 @@ class Prints extends Table with TableInfo<Prints, Print> {
     envelopeId,
     albumId,
     note,
+    design,
     origin,
     opId,
   ];
@@ -2298,6 +2357,12 @@ class Prints extends Table with TableInfo<Prints, Print> {
       context.handle(
         _noteMeta,
         note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('design')) {
+      context.handle(
+        _designMeta,
+        design.isAcceptableOrUnknown(data['design']!, _designMeta),
       );
     }
     if (data.containsKey('origin')) {
@@ -2353,6 +2418,10 @@ class Prints extends Table with TableInfo<Prints, Print> {
         DriftSqlType.string,
         data['${effectivePrefix}note'],
       )!,
+      design: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}design'],
+      )!,
       origin: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}origin'],
@@ -2385,6 +2454,7 @@ class Print extends DataClass implements Insertable<Print> {
   final String? envelopeId;
   final String? albumId;
   final String note;
+  final String design;
   final String origin;
   final String opId;
   const Print({
@@ -2394,6 +2464,7 @@ class Print extends DataClass implements Insertable<Print> {
     this.envelopeId,
     this.albumId,
     required this.note,
+    required this.design,
     required this.origin,
     required this.opId,
   });
@@ -2410,6 +2481,7 @@ class Print extends DataClass implements Insertable<Print> {
       map['album_id'] = Variable<String>(albumId);
     }
     map['note'] = Variable<String>(note);
+    map['design'] = Variable<String>(design);
     map['origin'] = Variable<String>(origin);
     map['op_id'] = Variable<String>(opId);
     return map;
@@ -2427,6 +2499,7 @@ class Print extends DataClass implements Insertable<Print> {
           ? const Value.absent()
           : Value(albumId),
       note: Value(note),
+      design: Value(design),
       origin: Value(origin),
       opId: Value(opId),
     );
@@ -2444,6 +2517,7 @@ class Print extends DataClass implements Insertable<Print> {
       envelopeId: serializer.fromJson<String?>(json['envelope_id']),
       albumId: serializer.fromJson<String?>(json['album_id']),
       note: serializer.fromJson<String>(json['note']),
+      design: serializer.fromJson<String>(json['design']),
       origin: serializer.fromJson<String>(json['origin']),
       opId: serializer.fromJson<String>(json['op_id']),
     );
@@ -2458,6 +2532,7 @@ class Print extends DataClass implements Insertable<Print> {
       'envelope_id': serializer.toJson<String?>(envelopeId),
       'album_id': serializer.toJson<String?>(albumId),
       'note': serializer.toJson<String>(note),
+      'design': serializer.toJson<String>(design),
       'origin': serializer.toJson<String>(origin),
       'op_id': serializer.toJson<String>(opId),
     };
@@ -2470,6 +2545,7 @@ class Print extends DataClass implements Insertable<Print> {
     Value<String?> envelopeId = const Value.absent(),
     Value<String?> albumId = const Value.absent(),
     String? note,
+    String? design,
     String? origin,
     String? opId,
   }) => Print(
@@ -2479,6 +2555,7 @@ class Print extends DataClass implements Insertable<Print> {
     envelopeId: envelopeId.present ? envelopeId.value : this.envelopeId,
     albumId: albumId.present ? albumId.value : this.albumId,
     note: note ?? this.note,
+    design: design ?? this.design,
     origin: origin ?? this.origin,
     opId: opId ?? this.opId,
   );
@@ -2492,6 +2569,7 @@ class Print extends DataClass implements Insertable<Print> {
           : this.envelopeId,
       albumId: data.albumId.present ? data.albumId.value : this.albumId,
       note: data.note.present ? data.note.value : this.note,
+      design: data.design.present ? data.design.value : this.design,
       origin: data.origin.present ? data.origin.value : this.origin,
       opId: data.opId.present ? data.opId.value : this.opId,
     );
@@ -2506,6 +2584,7 @@ class Print extends DataClass implements Insertable<Print> {
           ..write('envelopeId: $envelopeId, ')
           ..write('albumId: $albumId, ')
           ..write('note: $note, ')
+          ..write('design: $design, ')
           ..write('origin: $origin, ')
           ..write('opId: $opId')
           ..write(')'))
@@ -2520,6 +2599,7 @@ class Print extends DataClass implements Insertable<Print> {
     envelopeId,
     albumId,
     note,
+    design,
     origin,
     opId,
   );
@@ -2533,6 +2613,7 @@ class Print extends DataClass implements Insertable<Print> {
           other.envelopeId == this.envelopeId &&
           other.albumId == this.albumId &&
           other.note == this.note &&
+          other.design == this.design &&
           other.origin == this.origin &&
           other.opId == this.opId);
 }
@@ -2544,6 +2625,7 @@ class PrintsCompanion extends UpdateCompanion<Print> {
   final Value<String?> envelopeId;
   final Value<String?> albumId;
   final Value<String> note;
+  final Value<String> design;
   final Value<String> origin;
   final Value<String> opId;
   final Value<int> rowid;
@@ -2554,6 +2636,7 @@ class PrintsCompanion extends UpdateCompanion<Print> {
     this.envelopeId = const Value.absent(),
     this.albumId = const Value.absent(),
     this.note = const Value.absent(),
+    this.design = const Value.absent(),
     this.origin = const Value.absent(),
     this.opId = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -2565,6 +2648,7 @@ class PrintsCompanion extends UpdateCompanion<Print> {
     this.envelopeId = const Value.absent(),
     this.albumId = const Value.absent(),
     this.note = const Value.absent(),
+    this.design = const Value.absent(),
     required String origin,
     required String opId,
     this.rowid = const Value.absent(),
@@ -2580,6 +2664,7 @@ class PrintsCompanion extends UpdateCompanion<Print> {
     Expression<String>? envelopeId,
     Expression<String>? albumId,
     Expression<String>? note,
+    Expression<String>? design,
     Expression<String>? origin,
     Expression<String>? opId,
     Expression<int>? rowid,
@@ -2591,6 +2676,7 @@ class PrintsCompanion extends UpdateCompanion<Print> {
       if (envelopeId != null) 'envelope_id': envelopeId,
       if (albumId != null) 'album_id': albumId,
       if (note != null) 'note': note,
+      if (design != null) 'design': design,
       if (origin != null) 'origin': origin,
       if (opId != null) 'op_id': opId,
       if (rowid != null) 'rowid': rowid,
@@ -2604,6 +2690,7 @@ class PrintsCompanion extends UpdateCompanion<Print> {
     Value<String?>? envelopeId,
     Value<String?>? albumId,
     Value<String>? note,
+    Value<String>? design,
     Value<String>? origin,
     Value<String>? opId,
     Value<int>? rowid,
@@ -2615,6 +2702,7 @@ class PrintsCompanion extends UpdateCompanion<Print> {
       envelopeId: envelopeId ?? this.envelopeId,
       albumId: albumId ?? this.albumId,
       note: note ?? this.note,
+      design: design ?? this.design,
       origin: origin ?? this.origin,
       opId: opId ?? this.opId,
       rowid: rowid ?? this.rowid,
@@ -2642,6 +2730,9 @@ class PrintsCompanion extends UpdateCompanion<Print> {
     if (note.present) {
       map['note'] = Variable<String>(note.value);
     }
+    if (design.present) {
+      map['design'] = Variable<String>(design.value);
+    }
     if (origin.present) {
       map['origin'] = Variable<String>(origin.value);
     }
@@ -2663,6 +2754,7 @@ class PrintsCompanion extends UpdateCompanion<Print> {
           ..write('envelopeId: $envelopeId, ')
           ..write('albumId: $albumId, ')
           ..write('note: $note, ')
+          ..write('design: $design, ')
           ..write('origin: $origin, ')
           ..write('opId: $opId, ')
           ..write('rowid: $rowid')
@@ -2835,6 +2927,970 @@ class CleanupCompanion extends UpdateCompanion<CleanupData> {
   }
 }
 
+class Supplies extends Table with TableInfo<Supplies, Supply> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  Supplies(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _singletonMeta = const VerificationMeta(
+    'singleton',
+  );
+  late final GeneratedColumn<int> singleton = GeneratedColumn<int>(
+    'singleton',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'PRIMARY KEY CHECK (singleton = 1)',
+  );
+  static const VerificationMeta _stockMeta = const VerificationMeta('stock');
+  late final GeneratedColumn<int> stock = GeneratedColumn<int>(
+    'stock',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL CHECK (stock >= 0 AND stock <= bag)',
+  );
+  static const VerificationMeta _bagMeta = const VerificationMeta('bag');
+  late final GeneratedColumn<int> bag = GeneratedColumn<int>(
+    'bag',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL CHECK (bag >= 10)',
+  );
+  static const VerificationMeta _slotsMeta = const VerificationMeta('slots');
+  late final GeneratedColumn<int> slots = GeneratedColumn<int>(
+    'slots',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL CHECK (slots > 0)',
+  );
+  static const VerificationMeta _lastDayMeta = const VerificationMeta(
+    'lastDay',
+  );
+  late final GeneratedColumn<int> lastDay = GeneratedColumn<int>(
+    'last_day',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [singleton, stock, bag, slots, lastDay];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'supplies';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Supply> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('singleton')) {
+      context.handle(
+        _singletonMeta,
+        singleton.isAcceptableOrUnknown(data['singleton']!, _singletonMeta),
+      );
+    }
+    if (data.containsKey('stock')) {
+      context.handle(
+        _stockMeta,
+        stock.isAcceptableOrUnknown(data['stock']!, _stockMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_stockMeta);
+    }
+    if (data.containsKey('bag')) {
+      context.handle(
+        _bagMeta,
+        bag.isAcceptableOrUnknown(data['bag']!, _bagMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bagMeta);
+    }
+    if (data.containsKey('slots')) {
+      context.handle(
+        _slotsMeta,
+        slots.isAcceptableOrUnknown(data['slots']!, _slotsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_slotsMeta);
+    }
+    if (data.containsKey('last_day')) {
+      context.handle(
+        _lastDayMeta,
+        lastDay.isAcceptableOrUnknown(data['last_day']!, _lastDayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_lastDayMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {singleton};
+  @override
+  Supply map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Supply(
+      singleton: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}singleton'],
+      )!,
+      stock: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}stock'],
+      )!,
+      bag: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}bag'],
+      )!,
+      slots: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}slots'],
+      )!,
+      lastDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_day'],
+      )!,
+    );
+  }
+
+  @override
+  Supplies createAlias(String alias) {
+    return Supplies(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class Supply extends DataClass implements Insertable<Supply> {
+  final int singleton;
+  final int stock;
+  final int bag;
+  final int slots;
+  final int lastDay;
+  const Supply({
+    required this.singleton,
+    required this.stock,
+    required this.bag,
+    required this.slots,
+    required this.lastDay,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['singleton'] = Variable<int>(singleton);
+    map['stock'] = Variable<int>(stock);
+    map['bag'] = Variable<int>(bag);
+    map['slots'] = Variable<int>(slots);
+    map['last_day'] = Variable<int>(lastDay);
+    return map;
+  }
+
+  SuppliesCompanion toCompanion(bool nullToAbsent) {
+    return SuppliesCompanion(
+      singleton: Value(singleton),
+      stock: Value(stock),
+      bag: Value(bag),
+      slots: Value(slots),
+      lastDay: Value(lastDay),
+    );
+  }
+
+  factory Supply.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Supply(
+      singleton: serializer.fromJson<int>(json['singleton']),
+      stock: serializer.fromJson<int>(json['stock']),
+      bag: serializer.fromJson<int>(json['bag']),
+      slots: serializer.fromJson<int>(json['slots']),
+      lastDay: serializer.fromJson<int>(json['last_day']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'singleton': serializer.toJson<int>(singleton),
+      'stock': serializer.toJson<int>(stock),
+      'bag': serializer.toJson<int>(bag),
+      'slots': serializer.toJson<int>(slots),
+      'last_day': serializer.toJson<int>(lastDay),
+    };
+  }
+
+  Supply copyWith({
+    int? singleton,
+    int? stock,
+    int? bag,
+    int? slots,
+    int? lastDay,
+  }) => Supply(
+    singleton: singleton ?? this.singleton,
+    stock: stock ?? this.stock,
+    bag: bag ?? this.bag,
+    slots: slots ?? this.slots,
+    lastDay: lastDay ?? this.lastDay,
+  );
+  Supply copyWithCompanion(SuppliesCompanion data) {
+    return Supply(
+      singleton: data.singleton.present ? data.singleton.value : this.singleton,
+      stock: data.stock.present ? data.stock.value : this.stock,
+      bag: data.bag.present ? data.bag.value : this.bag,
+      slots: data.slots.present ? data.slots.value : this.slots,
+      lastDay: data.lastDay.present ? data.lastDay.value : this.lastDay,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Supply(')
+          ..write('singleton: $singleton, ')
+          ..write('stock: $stock, ')
+          ..write('bag: $bag, ')
+          ..write('slots: $slots, ')
+          ..write('lastDay: $lastDay')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(singleton, stock, bag, slots, lastDay);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Supply &&
+          other.singleton == this.singleton &&
+          other.stock == this.stock &&
+          other.bag == this.bag &&
+          other.slots == this.slots &&
+          other.lastDay == this.lastDay);
+}
+
+class SuppliesCompanion extends UpdateCompanion<Supply> {
+  final Value<int> singleton;
+  final Value<int> stock;
+  final Value<int> bag;
+  final Value<int> slots;
+  final Value<int> lastDay;
+  const SuppliesCompanion({
+    this.singleton = const Value.absent(),
+    this.stock = const Value.absent(),
+    this.bag = const Value.absent(),
+    this.slots = const Value.absent(),
+    this.lastDay = const Value.absent(),
+  });
+  SuppliesCompanion.insert({
+    this.singleton = const Value.absent(),
+    required int stock,
+    required int bag,
+    required int slots,
+    required int lastDay,
+  }) : stock = Value(stock),
+       bag = Value(bag),
+       slots = Value(slots),
+       lastDay = Value(lastDay);
+  static Insertable<Supply> custom({
+    Expression<int>? singleton,
+    Expression<int>? stock,
+    Expression<int>? bag,
+    Expression<int>? slots,
+    Expression<int>? lastDay,
+  }) {
+    return RawValuesInsertable({
+      if (singleton != null) 'singleton': singleton,
+      if (stock != null) 'stock': stock,
+      if (bag != null) 'bag': bag,
+      if (slots != null) 'slots': slots,
+      if (lastDay != null) 'last_day': lastDay,
+    });
+  }
+
+  SuppliesCompanion copyWith({
+    Value<int>? singleton,
+    Value<int>? stock,
+    Value<int>? bag,
+    Value<int>? slots,
+    Value<int>? lastDay,
+  }) {
+    return SuppliesCompanion(
+      singleton: singleton ?? this.singleton,
+      stock: stock ?? this.stock,
+      bag: bag ?? this.bag,
+      slots: slots ?? this.slots,
+      lastDay: lastDay ?? this.lastDay,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (singleton.present) {
+      map['singleton'] = Variable<int>(singleton.value);
+    }
+    if (stock.present) {
+      map['stock'] = Variable<int>(stock.value);
+    }
+    if (bag.present) {
+      map['bag'] = Variable<int>(bag.value);
+    }
+    if (slots.present) {
+      map['slots'] = Variable<int>(slots.value);
+    }
+    if (lastDay.present) {
+      map['last_day'] = Variable<int>(lastDay.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SuppliesCompanion(')
+          ..write('singleton: $singleton, ')
+          ..write('stock: $stock, ')
+          ..write('bag: $bag, ')
+          ..write('slots: $slots, ')
+          ..write('lastDay: $lastDay')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class TransferKeys extends Table with TableInfo<TransferKeys, TransferKey> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  TransferKeys(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL PRIMARY KEY',
+  );
+  static const VerificationMeta _valueMeta = const VerificationMeta('value');
+  late final GeneratedColumn<String> value = GeneratedColumn<String>(
+    'value',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [name, value];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'transfer_keys';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<TransferKey> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('value')) {
+      context.handle(
+        _valueMeta,
+        value.isAcceptableOrUnknown(data['value']!, _valueMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_valueMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {name};
+  @override
+  TransferKey map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TransferKey(
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      value: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}value'],
+      )!,
+    );
+  }
+
+  @override
+  TransferKeys createAlias(String alias) {
+    return TransferKeys(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class TransferKey extends DataClass implements Insertable<TransferKey> {
+  final String name;
+  final String value;
+  const TransferKey({required this.name, required this.value});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['name'] = Variable<String>(name);
+    map['value'] = Variable<String>(value);
+    return map;
+  }
+
+  TransferKeysCompanion toCompanion(bool nullToAbsent) {
+    return TransferKeysCompanion(name: Value(name), value: Value(value));
+  }
+
+  factory TransferKey.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TransferKey(
+      name: serializer.fromJson<String>(json['name']),
+      value: serializer.fromJson<String>(json['value']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'name': serializer.toJson<String>(name),
+      'value': serializer.toJson<String>(value),
+    };
+  }
+
+  TransferKey copyWith({String? name, String? value}) =>
+      TransferKey(name: name ?? this.name, value: value ?? this.value);
+  TransferKey copyWithCompanion(TransferKeysCompanion data) {
+    return TransferKey(
+      name: data.name.present ? data.name.value : this.name,
+      value: data.value.present ? data.value.value : this.value,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TransferKey(')
+          ..write('name: $name, ')
+          ..write('value: $value')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(name, value);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TransferKey &&
+          other.name == this.name &&
+          other.value == this.value);
+}
+
+class TransferKeysCompanion extends UpdateCompanion<TransferKey> {
+  final Value<String> name;
+  final Value<String> value;
+  final Value<int> rowid;
+  const TransferKeysCompanion({
+    this.name = const Value.absent(),
+    this.value = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TransferKeysCompanion.insert({
+    required String name,
+    required String value,
+    this.rowid = const Value.absent(),
+  }) : name = Value(name),
+       value = Value(value);
+  static Insertable<TransferKey> custom({
+    Expression<String>? name,
+    Expression<String>? value,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (name != null) 'name': name,
+      if (value != null) 'value': value,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TransferKeysCompanion copyWith({
+    Value<String>? name,
+    Value<String>? value,
+    Value<int>? rowid,
+  }) {
+    return TransferKeysCompanion(
+      name: name ?? this.name,
+      value: value ?? this.value,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (value.present) {
+      map['value'] = Variable<String>(value.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TransferKeysCompanion(')
+          ..write('name: $name, ')
+          ..write('value: $value, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class Transfers extends Table with TableInfo<Transfers, Transfer> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  Transfers(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL PRIMARY KEY',
+  );
+  static const VerificationMeta _peerMeta = const VerificationMeta('peer');
+  late final GeneratedColumn<String> peer = GeneratedColumn<String>(
+    'peer',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _itemMeta = const VerificationMeta('item');
+  late final GeneratedColumn<String> item = GeneratedColumn<String>(
+    'item',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _digestMeta = const VerificationMeta('digest');
+  late final GeneratedColumn<String> digest = GeneratedColumn<String>(
+    'digest',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _phaseMeta = const VerificationMeta('phase');
+  late final GeneratedColumn<String> phase = GeneratedColumn<String>(
+    'phase',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _payloadMeta = const VerificationMeta(
+    'payload',
+  );
+  late final GeneratedColumn<Uint8List> payload = GeneratedColumn<Uint8List>(
+    'payload',
+    aliasedName,
+    true,
+    type: DriftSqlType.blob,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    peer,
+    item,
+    digest,
+    phase,
+    payload,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'transfers';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Transfer> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('peer')) {
+      context.handle(
+        _peerMeta,
+        peer.isAcceptableOrUnknown(data['peer']!, _peerMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_peerMeta);
+    }
+    if (data.containsKey('item')) {
+      context.handle(
+        _itemMeta,
+        item.isAcceptableOrUnknown(data['item']!, _itemMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_itemMeta);
+    }
+    if (data.containsKey('digest')) {
+      context.handle(
+        _digestMeta,
+        digest.isAcceptableOrUnknown(data['digest']!, _digestMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_digestMeta);
+    }
+    if (data.containsKey('phase')) {
+      context.handle(
+        _phaseMeta,
+        phase.isAcceptableOrUnknown(data['phase']!, _phaseMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_phaseMeta);
+    }
+    if (data.containsKey('payload')) {
+      context.handle(
+        _payloadMeta,
+        payload.isAcceptableOrUnknown(data['payload']!, _payloadMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Transfer map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Transfer(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      peer: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}peer'],
+      )!,
+      item: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}item'],
+      )!,
+      digest: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}digest'],
+      )!,
+      phase: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}phase'],
+      )!,
+      payload: attachedDatabase.typeMapping.read(
+        DriftSqlType.blob,
+        data['${effectivePrefix}payload'],
+      ),
+    );
+  }
+
+  @override
+  Transfers createAlias(String alias) {
+    return Transfers(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class Transfer extends DataClass implements Insertable<Transfer> {
+  final String id;
+  final String peer;
+  final String item;
+  final String digest;
+  final String phase;
+  final Uint8List? payload;
+  const Transfer({
+    required this.id,
+    required this.peer,
+    required this.item,
+    required this.digest,
+    required this.phase,
+    this.payload,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['peer'] = Variable<String>(peer);
+    map['item'] = Variable<String>(item);
+    map['digest'] = Variable<String>(digest);
+    map['phase'] = Variable<String>(phase);
+    if (!nullToAbsent || payload != null) {
+      map['payload'] = Variable<Uint8List>(payload);
+    }
+    return map;
+  }
+
+  TransfersCompanion toCompanion(bool nullToAbsent) {
+    return TransfersCompanion(
+      id: Value(id),
+      peer: Value(peer),
+      item: Value(item),
+      digest: Value(digest),
+      phase: Value(phase),
+      payload: payload == null && nullToAbsent
+          ? const Value.absent()
+          : Value(payload),
+    );
+  }
+
+  factory Transfer.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Transfer(
+      id: serializer.fromJson<String>(json['id']),
+      peer: serializer.fromJson<String>(json['peer']),
+      item: serializer.fromJson<String>(json['item']),
+      digest: serializer.fromJson<String>(json['digest']),
+      phase: serializer.fromJson<String>(json['phase']),
+      payload: serializer.fromJson<Uint8List?>(json['payload']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'peer': serializer.toJson<String>(peer),
+      'item': serializer.toJson<String>(item),
+      'digest': serializer.toJson<String>(digest),
+      'phase': serializer.toJson<String>(phase),
+      'payload': serializer.toJson<Uint8List?>(payload),
+    };
+  }
+
+  Transfer copyWith({
+    String? id,
+    String? peer,
+    String? item,
+    String? digest,
+    String? phase,
+    Value<Uint8List?> payload = const Value.absent(),
+  }) => Transfer(
+    id: id ?? this.id,
+    peer: peer ?? this.peer,
+    item: item ?? this.item,
+    digest: digest ?? this.digest,
+    phase: phase ?? this.phase,
+    payload: payload.present ? payload.value : this.payload,
+  );
+  Transfer copyWithCompanion(TransfersCompanion data) {
+    return Transfer(
+      id: data.id.present ? data.id.value : this.id,
+      peer: data.peer.present ? data.peer.value : this.peer,
+      item: data.item.present ? data.item.value : this.item,
+      digest: data.digest.present ? data.digest.value : this.digest,
+      phase: data.phase.present ? data.phase.value : this.phase,
+      payload: data.payload.present ? data.payload.value : this.payload,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Transfer(')
+          ..write('id: $id, ')
+          ..write('peer: $peer, ')
+          ..write('item: $item, ')
+          ..write('digest: $digest, ')
+          ..write('phase: $phase, ')
+          ..write('payload: $payload')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    peer,
+    item,
+    digest,
+    phase,
+    $driftBlobEquality.hash(payload),
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Transfer &&
+          other.id == this.id &&
+          other.peer == this.peer &&
+          other.item == this.item &&
+          other.digest == this.digest &&
+          other.phase == this.phase &&
+          $driftBlobEquality.equals(other.payload, this.payload));
+}
+
+class TransfersCompanion extends UpdateCompanion<Transfer> {
+  final Value<String> id;
+  final Value<String> peer;
+  final Value<String> item;
+  final Value<String> digest;
+  final Value<String> phase;
+  final Value<Uint8List?> payload;
+  final Value<int> rowid;
+  const TransfersCompanion({
+    this.id = const Value.absent(),
+    this.peer = const Value.absent(),
+    this.item = const Value.absent(),
+    this.digest = const Value.absent(),
+    this.phase = const Value.absent(),
+    this.payload = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TransfersCompanion.insert({
+    required String id,
+    required String peer,
+    required String item,
+    required String digest,
+    required String phase,
+    this.payload = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       peer = Value(peer),
+       item = Value(item),
+       digest = Value(digest),
+       phase = Value(phase);
+  static Insertable<Transfer> custom({
+    Expression<String>? id,
+    Expression<String>? peer,
+    Expression<String>? item,
+    Expression<String>? digest,
+    Expression<String>? phase,
+    Expression<Uint8List>? payload,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (peer != null) 'peer': peer,
+      if (item != null) 'item': item,
+      if (digest != null) 'digest': digest,
+      if (phase != null) 'phase': phase,
+      if (payload != null) 'payload': payload,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TransfersCompanion copyWith({
+    Value<String>? id,
+    Value<String>? peer,
+    Value<String>? item,
+    Value<String>? digest,
+    Value<String>? phase,
+    Value<Uint8List?>? payload,
+    Value<int>? rowid,
+  }) {
+    return TransfersCompanion(
+      id: id ?? this.id,
+      peer: peer ?? this.peer,
+      item: item ?? this.item,
+      digest: digest ?? this.digest,
+      phase: phase ?? this.phase,
+      payload: payload ?? this.payload,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (peer.present) {
+      map['peer'] = Variable<String>(peer.value);
+    }
+    if (item.present) {
+      map['item'] = Variable<String>(item.value);
+    }
+    if (digest.present) {
+      map['digest'] = Variable<String>(digest.value);
+    }
+    if (phase.present) {
+      map['phase'] = Variable<String>(phase.value);
+    }
+    if (payload.present) {
+      map['payload'] = Variable<Uint8List>(payload.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TransfersCompanion(')
+          ..write('id: $id, ')
+          ..write('peer: $peer, ')
+          ..write('item: $item, ')
+          ..write('digest: $digest, ')
+          ..write('phase: $phase, ')
+          ..write('payload: $payload, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$LabDatabase extends GeneratedDatabase {
   _$LabDatabase(QueryExecutor e) : super(e);
   $LabDatabaseManager get managers => $LabDatabaseManager(this);
@@ -2859,6 +3915,13 @@ abstract class _$LabDatabase extends GeneratedDatabase {
     'CREATE INDEX print_asset ON prints (render_id)',
   );
   late final Cleanup cleanup = Cleanup(this);
+  late final Supplies supplies = Supplies(this);
+  late final TransferKeys transferKeys = TransferKeys(this);
+  late final Transfers transfers = Transfers(this);
+  late final Index outgoingItem = Index(
+    'outgoing_item',
+    'CREATE UNIQUE INDEX outgoing_item ON transfers (item) WHERE phase = \'sending\'',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2876,6 +3939,10 @@ abstract class _$LabDatabase extends GeneratedDatabase {
     firstPrint,
     printAsset,
     cleanup,
+    supplies,
+    transferKeys,
+    transfers,
+    outgoingItem,
   ];
 }
 
@@ -2884,6 +3951,7 @@ typedef $RollsCreateCompanionBuilder = RollsCompanion Function({
   required String state,
   Value<int?> submittedUs,
   Value<int?> readyUs,
+  Value<String> label,
   Value<int> rowid,
 });
 typedef $RollsUpdateCompanionBuilder = RollsCompanion Function({
@@ -2891,6 +3959,7 @@ typedef $RollsUpdateCompanionBuilder = RollsCompanion Function({
   Value<String> state,
   Value<int?> submittedUs,
   Value<int?> readyUs,
+  Value<String> label,
   Value<int> rowid,
 });
 
@@ -2962,6 +4031,11 @@ class $RollsFilterComposer extends Composer<_$LabDatabase, Rolls> {
 
   ColumnFilters<int> get readyUs => $composableBuilder(
     column: $table.readyUs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get label => $composableBuilder(
+    column: $table.label,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3043,6 +4117,11 @@ class $RollsOrderingComposer extends Composer<_$LabDatabase, Rolls> {
     column: $table.readyUs,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $RollsAnnotationComposer extends Composer<_$LabDatabase, Rolls> {
@@ -3066,6 +4145,9 @@ class $RollsAnnotationComposer extends Composer<_$LabDatabase, Rolls> {
 
   GeneratedColumn<int> get readyUs =>
       $composableBuilder(column: $table.readyUs, builder: (column) => column);
+
+  GeneratedColumn<String> get label =>
+      $composableBuilder(column: $table.label, builder: (column) => column);
 
   Expression<T> framesRefs<T extends Object>(
     Expression<T> Function($FramesAnnotationComposer a) f,
@@ -3150,12 +4232,14 @@ class $RollsTableManager
                 Value<String> state = const Value.absent(),
                 Value<int?> submittedUs = const Value.absent(),
                 Value<int?> readyUs = const Value.absent(),
+                Value<String> label = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RollsCompanion(
                 id: id,
                 state: state,
                 submittedUs: submittedUs,
                 readyUs: readyUs,
+                label: label,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3164,12 +4248,14 @@ class $RollsTableManager
                 required String state,
                 Value<int?> submittedUs = const Value.absent(),
                 Value<int?> readyUs = const Value.absent(),
+                Value<String> label = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RollsCompanion.insert(
                 id: id,
                 state: state,
                 submittedUs: submittedUs,
                 readyUs: readyUs,
+                label: label,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -5158,6 +6244,7 @@ typedef $PrintsCreateCompanionBuilder = PrintsCompanion Function({
   Value<String?> envelopeId,
   Value<String?> albumId,
   Value<String> note,
+  Value<String> design,
   required String origin,
   required String opId,
   Value<int> rowid,
@@ -5169,6 +6256,7 @@ typedef $PrintsUpdateCompanionBuilder = PrintsCompanion Function({
   Value<String?> envelopeId,
   Value<String?> albumId,
   Value<String> note,
+  Value<String> design,
   Value<String> origin,
   Value<String> opId,
   Value<int> rowid,
@@ -5262,6 +6350,11 @@ class $PrintsFilterComposer extends Composer<_$LabDatabase, Prints> {
 
   ColumnFilters<String> get note => $composableBuilder(
     column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get design => $composableBuilder(
+    column: $table.design,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5381,6 +6474,11 @@ class $PrintsOrderingComposer extends Composer<_$LabDatabase, Prints> {
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get design => $composableBuilder(
+    column: $table.design,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get origin => $composableBuilder(
     column: $table.origin,
     builder: (column) => ColumnOrderings(column),
@@ -5492,6 +6590,9 @@ class $PrintsAnnotationComposer extends Composer<_$LabDatabase, Prints> {
 
   GeneratedColumn<String> get note =>
       $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<String> get design =>
+      $composableBuilder(column: $table.design, builder: (column) => column);
 
   GeneratedColumn<String> get origin =>
       $composableBuilder(column: $table.origin, builder: (column) => column);
@@ -5628,6 +6729,7 @@ class $PrintsTableManager
                 Value<String?> envelopeId = const Value.absent(),
                 Value<String?> albumId = const Value.absent(),
                 Value<String> note = const Value.absent(),
+                Value<String> design = const Value.absent(),
                 Value<String> origin = const Value.absent(),
                 Value<String> opId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -5638,6 +6740,7 @@ class $PrintsTableManager
                 envelopeId: envelopeId,
                 albumId: albumId,
                 note: note,
+                design: design,
                 origin: origin,
                 opId: opId,
                 rowid: rowid,
@@ -5650,6 +6753,7 @@ class $PrintsTableManager
                 Value<String?> envelopeId = const Value.absent(),
                 Value<String?> albumId = const Value.absent(),
                 Value<String> note = const Value.absent(),
+                Value<String> design = const Value.absent(),
                 required String origin,
                 required String opId,
                 Value<int> rowid = const Value.absent(),
@@ -5660,6 +6764,7 @@ class $PrintsTableManager
                 envelopeId: envelopeId,
                 albumId: albumId,
                 note: note,
+                design: design,
                 origin: origin,
                 opId: opId,
                 rowid: rowid,
@@ -6000,6 +7105,553 @@ typedef $CleanupProcessedTableManager =
       CleanupData,
       PrefetchHooks Function({bool assetId})
     >;
+typedef $SuppliesCreateCompanionBuilder = SuppliesCompanion Function({
+  Value<int> singleton,
+  required int stock,
+  required int bag,
+  required int slots,
+  required int lastDay,
+});
+typedef $SuppliesUpdateCompanionBuilder = SuppliesCompanion Function({
+  Value<int> singleton,
+  Value<int> stock,
+  Value<int> bag,
+  Value<int> slots,
+  Value<int> lastDay,
+});
+
+class $SuppliesFilterComposer extends Composer<_$LabDatabase, Supplies> {
+  $SuppliesFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get singleton => $composableBuilder(
+    column: $table.singleton,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get stock => $composableBuilder(
+    column: $table.stock,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get bag => $composableBuilder(
+    column: $table.bag,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get slots => $composableBuilder(
+    column: $table.slots,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastDay => $composableBuilder(
+    column: $table.lastDay,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $SuppliesOrderingComposer extends Composer<_$LabDatabase, Supplies> {
+  $SuppliesOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get singleton => $composableBuilder(
+    column: $table.singleton,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get stock => $composableBuilder(
+    column: $table.stock,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get bag => $composableBuilder(
+    column: $table.bag,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get slots => $composableBuilder(
+    column: $table.slots,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastDay => $composableBuilder(
+    column: $table.lastDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $SuppliesAnnotationComposer extends Composer<_$LabDatabase, Supplies> {
+  $SuppliesAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get singleton =>
+      $composableBuilder(column: $table.singleton, builder: (column) => column);
+
+  GeneratedColumn<int> get stock =>
+      $composableBuilder(column: $table.stock, builder: (column) => column);
+
+  GeneratedColumn<int> get bag =>
+      $composableBuilder(column: $table.bag, builder: (column) => column);
+
+  GeneratedColumn<int> get slots =>
+      $composableBuilder(column: $table.slots, builder: (column) => column);
+
+  GeneratedColumn<int> get lastDay =>
+      $composableBuilder(column: $table.lastDay, builder: (column) => column);
+}
+
+class $SuppliesTableManager
+    extends
+        RootTableManager<
+          _$LabDatabase,
+          Supplies,
+          Supply,
+          $SuppliesFilterComposer,
+          $SuppliesOrderingComposer,
+          $SuppliesAnnotationComposer,
+          $SuppliesCreateCompanionBuilder,
+          $SuppliesUpdateCompanionBuilder,
+          (Supply, BaseReferences<_$LabDatabase, Supplies, Supply>),
+          Supply,
+          PrefetchHooks Function()
+        > {
+  $SuppliesTableManager(_$LabDatabase db, Supplies table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $SuppliesFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $SuppliesOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $SuppliesAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> singleton = const Value.absent(),
+                Value<int> stock = const Value.absent(),
+                Value<int> bag = const Value.absent(),
+                Value<int> slots = const Value.absent(),
+                Value<int> lastDay = const Value.absent(),
+              }) => SuppliesCompanion(
+                singleton: singleton,
+                stock: stock,
+                bag: bag,
+                slots: slots,
+                lastDay: lastDay,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> singleton = const Value.absent(),
+                required int stock,
+                required int bag,
+                required int slots,
+                required int lastDay,
+              }) => SuppliesCompanion.insert(
+                singleton: singleton,
+                stock: stock,
+                bag: bag,
+                slots: slots,
+                lastDay: lastDay,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<Supplies, Supply>(table),
+                  BaseReferences<_$LabDatabase, Supplies, Supply>(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $SuppliesProcessedTableManager =
+    ProcessedTableManager<
+      _$LabDatabase,
+      Supplies,
+      Supply,
+      $SuppliesFilterComposer,
+      $SuppliesOrderingComposer,
+      $SuppliesAnnotationComposer,
+      $SuppliesCreateCompanionBuilder,
+      $SuppliesUpdateCompanionBuilder,
+      (Supply, BaseReferences<_$LabDatabase, Supplies, Supply>),
+      Supply,
+      PrefetchHooks Function()
+    >;
+typedef $TransferKeysCreateCompanionBuilder = TransferKeysCompanion Function({
+  required String name,
+  required String value,
+  Value<int> rowid,
+});
+typedef $TransferKeysUpdateCompanionBuilder = TransferKeysCompanion Function({
+  Value<String> name,
+  Value<String> value,
+  Value<int> rowid,
+});
+
+class $TransferKeysFilterComposer
+    extends Composer<_$LabDatabase, TransferKeys> {
+  $TransferKeysFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $TransferKeysOrderingComposer
+    extends Composer<_$LabDatabase, TransferKeys> {
+  $TransferKeysOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $TransferKeysAnnotationComposer
+    extends Composer<_$LabDatabase, TransferKeys> {
+  $TransferKeysAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get value =>
+      $composableBuilder(column: $table.value, builder: (column) => column);
+}
+
+class $TransferKeysTableManager
+    extends
+        RootTableManager<
+          _$LabDatabase,
+          TransferKeys,
+          TransferKey,
+          $TransferKeysFilterComposer,
+          $TransferKeysOrderingComposer,
+          $TransferKeysAnnotationComposer,
+          $TransferKeysCreateCompanionBuilder,
+          $TransferKeysUpdateCompanionBuilder,
+          (
+            TransferKey,
+            BaseReferences<_$LabDatabase, TransferKeys, TransferKey>,
+          ),
+          TransferKey,
+          PrefetchHooks Function()
+        > {
+  $TransferKeysTableManager(_$LabDatabase db, TransferKeys table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $TransferKeysFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $TransferKeysOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $TransferKeysAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> name = const Value.absent(),
+            Value<String> value = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => TransferKeysCompanion(name: name, value: value, rowid: rowid),
+          createCompanionCallback:
+              ({
+                required String name,
+                required String value,
+                Value<int> rowid = const Value.absent(),
+              }) => TransferKeysCompanion.insert(
+                name: name,
+                value: value,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<TransferKeys, TransferKey>(table),
+                  BaseReferences<_$LabDatabase, TransferKeys, TransferKey>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $TransferKeysProcessedTableManager =
+    ProcessedTableManager<
+      _$LabDatabase,
+      TransferKeys,
+      TransferKey,
+      $TransferKeysFilterComposer,
+      $TransferKeysOrderingComposer,
+      $TransferKeysAnnotationComposer,
+      $TransferKeysCreateCompanionBuilder,
+      $TransferKeysUpdateCompanionBuilder,
+      (TransferKey, BaseReferences<_$LabDatabase, TransferKeys, TransferKey>),
+      TransferKey,
+      PrefetchHooks Function()
+    >;
+typedef $TransfersCreateCompanionBuilder = TransfersCompanion Function({
+  required String id,
+  required String peer,
+  required String item,
+  required String digest,
+  required String phase,
+  Value<Uint8List?> payload,
+  Value<int> rowid,
+});
+typedef $TransfersUpdateCompanionBuilder = TransfersCompanion Function({
+  Value<String> id,
+  Value<String> peer,
+  Value<String> item,
+  Value<String> digest,
+  Value<String> phase,
+  Value<Uint8List?> payload,
+  Value<int> rowid,
+});
+
+class $TransfersFilterComposer extends Composer<_$LabDatabase, Transfers> {
+  $TransfersFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get peer => $composableBuilder(
+    column: $table.peer,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get item => $composableBuilder(
+    column: $table.item,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get digest => $composableBuilder(
+    column: $table.digest,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get phase => $composableBuilder(
+    column: $table.phase,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<Uint8List> get payload => $composableBuilder(
+    column: $table.payload,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $TransfersOrderingComposer extends Composer<_$LabDatabase, Transfers> {
+  $TransfersOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get peer => $composableBuilder(
+    column: $table.peer,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get item => $composableBuilder(
+    column: $table.item,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get digest => $composableBuilder(
+    column: $table.digest,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get phase => $composableBuilder(
+    column: $table.phase,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<Uint8List> get payload => $composableBuilder(
+    column: $table.payload,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $TransfersAnnotationComposer extends Composer<_$LabDatabase, Transfers> {
+  $TransfersAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get peer =>
+      $composableBuilder(column: $table.peer, builder: (column) => column);
+
+  GeneratedColumn<String> get item =>
+      $composableBuilder(column: $table.item, builder: (column) => column);
+
+  GeneratedColumn<String> get digest =>
+      $composableBuilder(column: $table.digest, builder: (column) => column);
+
+  GeneratedColumn<String> get phase =>
+      $composableBuilder(column: $table.phase, builder: (column) => column);
+
+  GeneratedColumn<Uint8List> get payload =>
+      $composableBuilder(column: $table.payload, builder: (column) => column);
+}
+
+class $TransfersTableManager
+    extends
+        RootTableManager<
+          _$LabDatabase,
+          Transfers,
+          Transfer,
+          $TransfersFilterComposer,
+          $TransfersOrderingComposer,
+          $TransfersAnnotationComposer,
+          $TransfersCreateCompanionBuilder,
+          $TransfersUpdateCompanionBuilder,
+          (Transfer, BaseReferences<_$LabDatabase, Transfers, Transfer>),
+          Transfer,
+          PrefetchHooks Function()
+        > {
+  $TransfersTableManager(_$LabDatabase db, Transfers table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $TransfersFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $TransfersOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $TransfersAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> peer = const Value.absent(),
+                Value<String> item = const Value.absent(),
+                Value<String> digest = const Value.absent(),
+                Value<String> phase = const Value.absent(),
+                Value<Uint8List?> payload = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TransfersCompanion(
+                id: id,
+                peer: peer,
+                item: item,
+                digest: digest,
+                phase: phase,
+                payload: payload,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String peer,
+                required String item,
+                required String digest,
+                required String phase,
+                Value<Uint8List?> payload = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TransfersCompanion.insert(
+                id: id,
+                peer: peer,
+                item: item,
+                digest: digest,
+                phase: phase,
+                payload: payload,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<Transfers, Transfer>(table),
+                  BaseReferences<_$LabDatabase, Transfers, Transfer>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $TransfersProcessedTableManager =
+    ProcessedTableManager<
+      _$LabDatabase,
+      Transfers,
+      Transfer,
+      $TransfersFilterComposer,
+      $TransfersOrderingComposer,
+      $TransfersAnnotationComposer,
+      $TransfersCreateCompanionBuilder,
+      $TransfersUpdateCompanionBuilder,
+      (Transfer, BaseReferences<_$LabDatabase, Transfers, Transfer>),
+      Transfer,
+      PrefetchHooks Function()
+    >;
 
 class $LabDatabaseManager {
   final _$LabDatabase _db;
@@ -6016,4 +7668,10 @@ class $LabDatabaseManager {
       $OperationsTableManager(_db, _db.operations);
   $PrintsTableManager get prints => $PrintsTableManager(_db, _db.prints);
   $CleanupTableManager get cleanup => $CleanupTableManager(_db, _db.cleanup);
+  $SuppliesTableManager get supplies =>
+      $SuppliesTableManager(_db, _db.supplies);
+  $TransferKeysTableManager get transferKeys =>
+      $TransferKeysTableManager(_db, _db.transferKeys);
+  $TransfersTableManager get transfers =>
+      $TransfersTableManager(_db, _db.transfers);
 }

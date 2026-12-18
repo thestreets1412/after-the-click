@@ -1,4 +1,5 @@
 import Flutter
+import AVFoundation
 import UIKit
 import UserNotifications
 
@@ -28,6 +29,22 @@ import UserNotifications
       guard let self else { return reply(FlutterMethodNotImplemented) }
       do {
         switch call.method {
+        case "focusLens":
+          guard let args = call.arguments as? [String: Any],
+                let id = args["id"] as? String,
+                let device = AVCaptureDevice(uniqueID: id),
+                device.isLockingFocusWithCustomLensPositionSupported else { return reply(false) }
+          if args["probe"] as? Bool == true { return reply(true) }
+          try device.lockForConfiguration()
+          defer { device.unlockForConfiguration() }
+          if let position = args["position"] as? NSNumber {
+            device.setFocusModeLocked(lensPosition: max(0, min(1, position.floatValue))) { _ in
+              DispatchQueue.main.async { reply(true) }
+            }
+          } else if device.isFocusModeSupported(.continuousAutoFocus) {
+            device.focusMode = .continuousAutoFocus
+            reply(true)
+          } else { reply(false) }
         case "prepareStorage":
           reply(try self.prepareStorage().path)
         case "availableBytes":

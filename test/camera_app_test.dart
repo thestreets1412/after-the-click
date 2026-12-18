@@ -9,7 +9,21 @@ import 'package:clock/clock.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-class _Device implements CameraDevice {
+class _Device implements CameraDevice, FocusDevice {
+  @override
+  bool manualFocus = false;
+  Offset? spot;
+  double? position;
+  @override
+  Future<void> focusAt(Offset? point) async {
+    spot = point;
+  }
+
+  @override
+  Future<void> focusLens(double? value) async {
+    position = value;
+  }
+
   bool denied = false;
   Completer<void>? permission;
   int starts = 0, stops = 0, shots = 0;
@@ -98,6 +112,11 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  Future<void> tapTab(WidgetTester t, int index) async {
+    await t.tap(find.byKey(ValueKey('nav-$index')));
+    await t.pumpAndSettle();
+  }
+
   Future<void> background(WidgetTester t) async {
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     await t.pump();
@@ -113,9 +132,9 @@ void main() {
     expect(camera.starts, 0);
     await tap(t, 'เริ่มม้วนใหม่');
     expect(shutter, findsNothing);
-    await tap(t, 'แล็บ');
+    await tapTab(t, 1);
     expect(find.text('ยังไม่มีม้วนที่ส่งล้าง'), findsOneWidget);
-    await tap(t, 'กล้อง');
+    await tapTab(t, 2);
     await tap(t, 'เปิดกล้อง');
     await tap(t, 'เปิดการตั้งค่า');
     await background(t);
@@ -197,12 +216,51 @@ void main() {
     await tap(t, 'ยืนยันส่งล้าง');
     expect(find.textContaining('กำลังล้าง'), findsOneWidget);
     expect(rolls.single.state, RollState.developing);
-    await tap(t, 'ไปเริ่มม้วนใหม่');
+    await tapTab(t, 2);
     await tap(t, 'เริ่มม้วนใหม่');
     expect(rolls, hasLength(2));
     expect(rolls.last.count, 0);
   });
 
+  testWidgets('film picker, light and manual winding between frames', (
+    t,
+  ) async {
+    camera.gate.complete(Uint8List(1));
+    await launch(t);
+    await tap(t, 'เริ่มม้วนใหม่');
+    await tap(t, 'Original');
+    await tap(t, 'Noir');
+    expect(find.text('Noir'), findsOneWidget);
+    await t.tap(find.byTooltip('เพิ่มความสว่าง'));
+    await t.pump();
+    await t.tap(shutter);
+    await t.pumpAndSettle();
+    expect(shutter, findsNothing);
+    expect(find.text('1/12'), findsOneWidget);
+    await t.tap(find.byTooltip('ขึ้นฟิล์ม'));
+    await t.pumpAndSettle();
+    expect(shutter, findsOneWidget);
+    expect(camera.shots, 1);
+    await t.tap(shutter);
+    await t.pumpAndSettle();
+    expect(find.text('2/12'), findsOneWidget);
+  });
+
+  testWidgets('focus uses viewfinder coordinates and returns to autofocus', (
+    t,
+  ) async {
+    camera.manualFocus = true;
+    await launch(t);
+    await tap(t, 'เริ่มม้วนใหม่');
+    await t.tap(find.text('live'));
+    await t.pumpAndSettle();
+    expect(camera.spot!.dx, closeTo(.5, .01));
+    expect(camera.spot!.dy, closeTo(.5, .01));
+    await tap(t, 'AF  /  MF');
+    expect(camera.position, .5);
+    await tap(t, 'กลับ AF');
+    expect(camera.position, isNull);
+  });
   for (final committed in [false, true]) {
     testWidgets('A08/A09 retry with same image, committed=$committed', (
       t,

@@ -8,6 +8,7 @@ export 'src/files.dart' show AssetCorrupt;
 export 'src/lab.dart'
     show
         LocalLab,
+        Product, Inventory,
         PrintInfo,
         AlbumInfo,
         AlbumPrintInfo,

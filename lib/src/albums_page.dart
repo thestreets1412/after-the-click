@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import 'lab.dart';
+import 'negative_strip.dart' show editName;
 import 'print_viewer.dart';
 
 Future<String?> showCreateAlbumDialog(BuildContext context, LocalLab lab) =>
@@ -95,6 +96,61 @@ class _AlbumsPageState extends State<AlbumsPage> {
     if (mounted && id != null) _refresh();
   }
 
+  Future<void> _manage(AlbumInfo album, String action) async {
+    try {
+      if (action == 'rename') {
+        final title = await editName(
+          context,
+          'เปลี่ยนชื่ออัลบั้ม',
+          album.title,
+        );
+        if (title == null) return;
+        await widget.lab.renameAlbum(album.id, title);
+      } else {
+        final ids = (await widget.lab.albumPrints(album.id))
+            .map((p) => p.print.id)
+            .toSet();
+        if (!mounted) return;
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            scrollable: true,
+            title: Text('ทิ้งอัลบั้ม “${album.title}” ไหม?'),
+            content: Text(
+              ids.isEmpty
+                  ? 'อัลบั้มนี้ว่างอยู่ เมื่อลบแล้วจะกู้คืนไม่ได้'
+                  : 'รูปที่ยังไม่ได้ย้ายออกทั้ง ${ids.length} ใบ รวมข้อความและลายมือด้านหลังจะหายถาวร หากต้องการเก็บไว้ ให้ย้ายรูปออกก่อน\n\nรูปที่ย้ายออกแล้วและเนกาทีฟที่เก็บไว้จะยังอยู่',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('ยกเลิก'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(
+                  ids.isEmpty
+                      ? 'ยืนยันทิ้งอัลบั้ม'
+                      : 'ทิ้งอัลบั้มและรูป ${ids.length} ใบ',
+                ),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true) return;
+        await widget.lab.discardAlbum(album.id, ids);
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('ตรวจรายการในอัลบั้มอีกครั้งก่อนทำต่อ')),
+        );
+      }
+    } finally {
+      if (mounted) _refresh();
+    }
+  }
+
   Future<void> _open(AlbumInfo album) async {
     await Navigator.push<void>(
       context,
@@ -142,9 +198,20 @@ class _AlbumsPageState extends State<AlbumsPage> {
                   final limit = album.capacity;
                   return ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: Icon(
-                      Icons.photo_album_outlined,
-                      color: Theme.of(context).colorScheme.primary,
+                    leading: Container(
+                      width: 45,
+                      height: 54,
+                      decoration: BoxDecoration(
+                        color: const Color(0xff455f54),
+                        border: const Border(
+                          left: BorderSide(color: Color(0xff253f35), width: 5),
+                        ),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                      child: const Icon(
+                        Icons.photo_album_outlined,
+                        color: Color(0xfffbefdc),
+                      ),
                     ),
                     title: Text(album.title),
                     subtitle: Text(
@@ -152,7 +219,23 @@ class _AlbumsPageState extends State<AlbumsPage> {
                           ? '${album.count} รูป'
                           : '${album.count}/$limit รูป${album.count >= limit ? ' · เต็มแล้ว' : ''}',
                     ),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: PopupMenuButton<String>(
+                      tooltip: 'จัดการอัลบั้ม',
+                      onSelected: (action) => _manage(album, action),
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(
+                          value: 'rename',
+                          child: Text('เปลี่ยนชื่ออัลบั้ม'),
+                        ),
+                        PopupMenuItem(
+                          value: 'discard',
+                          child: Text(
+                            'ทิ้งอัลบั้ม',
+                            style: TextStyle(color: Color(0xffac3818)),
+                          ),
+                        ),
+                      ],
+                    ),
                     onTap: () => _open(album),
                   );
                 },
@@ -221,37 +304,110 @@ class _AlbumPageState extends State<_AlbumPage> {
               ),
             );
           }
-          return GridView.builder(
-            padding: const EdgeInsets.all(16),
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 244,
-              crossAxisSpacing: 14,
-              mainAxisSpacing: 14,
-              childAspectRatio: 0.88,
-            ),
-            itemCount: items.length,
-            itemBuilder: (context, index) {
-              final item = items[index];
-              return Semantics(
-                label: 'เปิดรูปที่ ${index + 1} จาก ${items.length}',
-                button: true,
-                child: Material(
-                  color: const Color(0xfffffcf6),
-                  elevation: 2,
-                  child: InkWell(
-                    onTap: () => _open(item),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(7, 7, 7, 20),
-                      child: _Thumbnail(
-                        key: ValueKey(item.print.id),
-                        lab: widget.lab,
-                        id: item.print.id,
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 620),
+              child: ListView.builder(
+                padding: const EdgeInsets.fromLTRB(18, 18, 18, 40),
+                itemCount: items.length,
+                itemBuilder: (ctx, index) {
+                  final item = items[index];
+                  final large = index % 3 == 0;
+                  return Align(
+                    alignment: large
+                        ? Alignment.center
+                        : index.isOdd
+                        ? Alignment.centerLeft
+                        : Alignment.centerRight,
+                    child: FractionallySizedBox(
+                      widthFactor: large ? .94 : .79,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        child: Transform.rotate(
+                          angle: [-.027, .044, -.035][index % 3],
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            alignment: Alignment.topCenter,
+                            children: [
+                              Semantics(
+                                label:
+                                    'เปิดรูปที่ ${index + 1} จาก ${items.length}',
+                                button: true,
+                                child: Material(
+                                  elevation: 5,
+                                  shadowColor: const Color(0x9957412f),
+                                  color: const Color(0xfffffcf6),
+                                  child: InkWell(
+                                    onTap: () => _open(item),
+                                    child: Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        10,
+                                        10,
+                                        10,
+                                        12,
+                                      ),
+                                      child: Column(
+                                        children: [
+                                          AspectRatio(
+                                            aspectRatio: large ? 1.18 : 1,
+                                            child: _Thumbnail(
+                                              key: ValueKey(item.print.id),
+                                              lab: widget.lab,
+                                              id: item.print.id,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 12),
+                                          Row(
+                                            children: [
+                                              Text(
+                                                'Nº ${(index + 1).toString().padLeft(2, '0')}',
+                                                style: const TextStyle(
+                                                  fontFamily: 'monospace',
+                                                  color: Color(0xff935039),
+                                                ),
+                                              ),
+                                              const Spacer(),
+                                              if (item.print.note.isNotEmpty)
+                                                const Icon(
+                                                  Icons.edit_note,
+                                                  size: 19,
+                                                  color: Color(0xff815b46),
+                                                ),
+                                              const SizedBox(width: 8),
+                                              const Icon(
+                                                Icons.open_in_full,
+                                                size: 17,
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                top: -9,
+                                child: IgnorePointer(
+                                  child: Transform.rotate(
+                                    angle: index.isEven ? .04 : -.06,
+                                    child: Container(
+                                      width: 79,
+                                      height: 22,
+                                      color: const Color(0xabcdb58b),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ),
-              );
-            },
+                  );
+                },
+              ),
+            ),
           );
         },
       ),
