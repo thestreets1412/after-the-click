@@ -14,6 +14,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 
 private const val CHANNEL = "lab_ready"
+private const val ENGLISH = "_english"
 private const val OPT_IN = "opt_in"
 private const val ACTION = "com.thestreets1412.after_the_click.VIEW_LAB."
 private val rollId = Regex("[0-9a-f]{32}")
@@ -40,12 +41,19 @@ internal class LabReminders(private val context: Context) {
             notifications.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
     }
 
-    fun optIn(value: Boolean): Boolean {
-        if (value && Build.VERSION.SDK_INT >= 26) {
+    private val english get() = prefs.getBoolean(ENGLISH, false)
+
+    private fun updateChannel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            val title = if (english) "Envelope ready" else "ซองพร้อมรับ"
             notifications.createNotificationChannel(
-                NotificationChannel(CHANNEL, "ซองพร้อมรับ", NotificationManager.IMPORTANCE_DEFAULT)
+                NotificationChannel(CHANNEL, title, NotificationManager.IMPORTANCE_DEFAULT)
             )
         }
+    }
+
+    fun optIn(value: Boolean): Boolean {
+        if (value) updateChannel()
         prefs.edit().putBoolean(OPT_IN, value).apply()
         if (!enabled()) {
             replace(emptyMap())
@@ -59,6 +67,11 @@ internal class LabReminders(private val context: Context) {
         prefs.all.filterKeys { rollId.matches(it) }.mapValues { it.value as Long }
 
     fun sync(incoming: Map<String, Number>) {
+        val useEnglish = incoming.containsKey(ENGLISH)
+        if (useEnglish != english) {
+            prefs.edit().putBoolean(ENGLISH, useEnglish).apply()
+            if (prefs.getBoolean(OPT_IN, false)) updateChannel()
+        }
         // The lab can refresh first while Android is deferring an inexact alarm.
         val now = System.currentTimeMillis()
         val active = enabled()
@@ -119,7 +132,8 @@ internal class LabReminders(private val context: Context) {
         notifications.notify(id, 1, builder
             .setSmallIcon(android.R.drawable.ic_dialog_email)
             .setContentTitle("After the Click")
-            .setContentText("ซองพร้อมรับแล้ว เปิดแล็บเพื่อตรวจสถานะ")
+            .setContentText(if (english) "Your envelope is ready. Open the Lab to collect it."
+                else "ซองพร้อมรับแล้ว เปิดแล็บเพื่อตรวจสถานะ")
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setContentIntent(tap)
             .setAutoCancel(true)

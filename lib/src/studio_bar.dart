@@ -1,16 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'nav_icons.dart';
+import 'language.dart';
 
 enum StudioTab {
-  shop('ร้านฟิล์ม'),
-  lab('แล็บ'),
-  camera('กล้อง'),
-  albums('อัลบั้ม'),
-  receive('รับรูป');
+  shop('ร้านฟิล์ม', 'Shop'),
+  lab('แล็บ', 'Lab'),
+  camera('กล้อง', 'Camera'),
+  albums('อัลบั้ม', 'Albums'),
+  receive('รับรูป', 'Receive');
 
-  const StudioTab(this.label);
-  final String label;
+  const StudioTab(this._thai, this._english);
+  final String _thai, _english;
+  String get label => tr(_thai, _english);
 }
 
 class StudioBar extends StatelessWidget {

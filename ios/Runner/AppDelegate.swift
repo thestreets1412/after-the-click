@@ -157,13 +157,18 @@ private final class LabReminders: NSObject, UNUserNotificationCenterDelegate {
 
   private func sync(_ deadlines: [String: NSNumber]) async throws {
     let active = await enabled()
-    let wanted = active ? deadlines : [:]
+    var wanted = active ? deadlines : [:]
+    let english = wanted.removeValue(forKey: "_english") != nil
+    let message = english
+      ? "Your envelope is ready. Open the Lab to collect it."
+      : "ซองพร้อมรับแล้ว เปิดแล็บเพื่อตรวจสถานะ"
     let requests = await center.pendingNotificationRequests()
     var retained = Set<String>()
     var obsolete = [String]()
     for request in requests where request.identifier.hasPrefix(prefix) {
       let id = String(request.identifier.dropFirst(prefix.count))
-      if let deadline = wanted[id], request.content.userInfo["due"] as? NSNumber == deadline {
+      if let deadline = wanted[id], request.content.userInfo["due"] as? NSNumber == deadline,
+         request.content.body == message {
         retained.insert(id)
       } else if !active || (request.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate() != nil {
         obsolete.append(request.identifier)
@@ -181,7 +186,7 @@ private final class LabReminders: NSObject, UNUserNotificationCenterDelegate {
         from: Date(timeIntervalSince1970: ceil(date.timeIntervalSince1970)))
       let content = UNMutableNotificationContent()
       content.title = "After the Click"
-      content.body = "ซองพร้อมรับแล้ว เปิดแล็บเพื่อตรวจสถานะ"
+      content.body = message
       content.userInfo = ["due": milliseconds]
       content.sound = .default
       let trigger = UNCalendarNotificationTrigger(dateMatching: due, repeats: false)

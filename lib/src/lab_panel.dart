@@ -9,6 +9,7 @@ import 'domain.dart';
 import 'files.dart';
 import 'lab.dart';
 import 'negative_strip.dart';
+import 'language.dart';
 import 'print_viewer.dart';
 
 class LabPanel extends StatefulWidget {
@@ -51,12 +52,22 @@ class _LabPanelState extends State<LabPanel> {
     } catch (e) {
       if (!mounted) return;
       final message = switch (e) {
-        AssetCorrupt() => 'อ่านต้นฉบับไม่ได้ กรุณาตรวจไฟล์ก่อนลองอีกครั้ง',
-        FileSystemException() || SqliteException(extendedResultCode: 13) =>
+        AssetCorrupt() => tr(
+          'อ่านต้นฉบับไม่ได้ กรุณาตรวจไฟล์ก่อนลองอีกครั้ง',
+          'Cannot read the original. Check the file and try again.',
+        ),
+        FileSystemException() || SqliteException(extendedResultCode: 13) => tr(
           'บันทึกไม่ได้ กรุณาตรวจพื้นที่ว่างในเครื่องแล้วลองอีกครั้ง',
-        StateError(message: 'Negative box full') =>
+          'Could not save. Check device storage and try again.',
+        ),
+        StateError(message: 'Negative box full') => tr(
           'กล่องเต็ม ซองยังอยู่ที่แล็บ',
-        _ => 'ทำรายการไม่สำเร็จ กรุณาลองอีกครั้ง',
+          'Box full. Your envelope is still at the lab.',
+        ),
+        _ => tr(
+          'ทำรายการไม่สำเร็จ กรุณาลองอีกครั้ง',
+          'Could not complete this action. Try again.',
+        ),
       };
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -83,16 +94,21 @@ class _LabPanelState extends State<LabPanel> {
     final frame = await showDialog<int>(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: const Text('อัดเพิ่มลงซอง'),
+        title: Text(tr('อัดเพิ่มลงซอง', 'Add a print to the envelope')),
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(horizontal: 24),
-            child: Text('ใบใหม่จะมีด้านหลังว่าง ย้ายเข้าอัลบั้มได้หลังอัด'),
+            child: Text(
+              tr(
+                'ใบใหม่จะมีด้านหลังว่าง ย้ายเข้าอัลบั้มได้หลังอัด',
+                'The new print has a blank back. You can move it to an album later.',
+              ),
+            ),
           ),
           for (var i = 1; i <= roll.count; i++)
             SimpleDialogOption(
               onPressed: () => Navigator.pop(ctx, i),
-              child: Text('เฟรมที่ $i'),
+              child: Text(tr('เฟรมที่ $i', 'Frame $i')),
             ),
         ],
       ),
@@ -123,18 +139,26 @@ class _LabPanelState extends State<LabPanel> {
     final yes = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('ทิ้งเนกาทีฟม้วนที่ $number?'),
+        title: Text(
+          tr(
+            'ทิ้งเนกาทีฟม้วนที่ $number?',
+            'Discard negatives for roll $number?',
+          ),
+        ),
         content: Text(
-          'อัดเพิ่มไม่ได้อีกทั้ง ${roll.count} เฟรม รูปอัด $count ใบและข้อความยังอยู่ คืน 1 ช่องในกล่องและกู้เนกาทีฟกลับไม่ได้',
+          tr(
+            'อัดเพิ่มไม่ได้อีกทั้ง ${roll.count} เฟรม รูปอัด $count ใบและข้อความยังอยู่ คืน 1 ช่องในกล่องและกู้เนกาทีฟกลับไม่ได้',
+            'This permanently removes all ${roll.count} negatives and frees one slot. You will keep your prints ($count) and notes, but cannot reprint these frames.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('ยกเลิก'),
+            child: Text(tr('ยกเลิก', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('ยืนยันทิ้งเนกาทีฟ'),
+            child: Text(tr('ยืนยันทิ้งเนกาทีฟ', 'Discard negatives')),
           ),
         ],
       ),
@@ -147,23 +171,31 @@ class _LabPanelState extends State<LabPanel> {
     final due = roll.readyAtUtc!.toLocal();
     String two(int n) => n.toString().padLeft(2, '0');
     final text = switch (roll.state) {
-      RollState.developing =>
+      RollState.developing => tr(
         'กำลังล้าง · รับได้ ${due.day}/${due.month}/${due.year}  ${two(due.hour)}:${two(due.minute)} น.',
+        'Developing · Ready ${due.day}/${due.month}/${due.year}  ${two(due.hour)}:${two(due.minute)}',
+      ),
       RollState.ready =>
         full
-            ? 'กล่องเต็ม ฝากซองไว้ที่แล็บได้จนกว่าจะมีที่ว่าง'
-            : 'ซองพร้อมรับแล้ว',
-      RollState.sealed => 'รับแล้ว · ซองยังปิดอยู่',
+            ? tr(
+                'กล่องเต็ม ฝากซองไว้ที่แล็บได้จนกว่าจะมีที่ว่าง',
+                'Box full. Your envelope can wait here until you have room.',
+              )
+            : tr('ซองพร้อมรับแล้ว', 'Ready for pickup'),
+      RollState.sealed => tr(
+        'รับแล้ว · ซองยังปิดอยู่',
+        'Collected · Still sealed',
+      ),
       RollState.opened =>
         hasNegative
-            ? 'เปิดซองแล้ว · เก็บเนกาทีฟไว้'
-            : 'เปิดซองแล้ว · ไม่มีเนกาทีฟ',
+            ? tr('เปิดซองแล้ว · เก็บเนกาทีฟไว้', 'Opened · Negatives saved')
+            : tr('เปิดซองแล้ว · ไม่มีเนกาทีฟ', 'Opened · No negatives'),
       _ => '',
     };
     final button = switch (roll.state) {
-      RollState.ready => 'รับซอง',
-      RollState.sealed => 'เปิดซอง',
-      RollState.opened => 'ดูรูปในซอง',
+      RollState.ready => tr('รับซอง', 'Collect envelope'),
+      RollState.sealed => tr('เปิดซอง', 'Open envelope'),
+      RollState.opened => tr('ดูรูปในซอง', 'View prints'),
       _ => null,
     };
     return Container(
@@ -211,20 +243,26 @@ class _LabPanelState extends State<LabPanel> {
               Expanded(
                 child: Text(
                   roll.label.isEmpty
-                      ? 'ม้วนที่ $number · ${roll.count} รูป'
-                      : '${roll.label}\nม้วนที่ $number · ${roll.count} รูป',
+                      ? tr(
+                          'ม้วนที่ $number · ${roll.count} รูป',
+                          'Roll $number · ${roll.count} ${roll.count == 1 ? 'photo' : 'photos'}',
+                        )
+                      : tr(
+                          '${roll.label}\nม้วนที่ $number · ${roll.count} รูป',
+                          '${roll.label}\nRoll $number · ${roll.count} ${roll.count == 1 ? 'photo' : 'photos'}',
+                        ),
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
               IconButton(
-                tooltip: 'ตั้งชื่อม้วน',
+                tooltip: tr('ตั้งชื่อม้วน', 'Name roll'),
                 icon: const Icon(Icons.edit_outlined),
                 onPressed: busy
                     ? null
                     : () => _act(() async {
                         final name = await editName(
                           context,
-                          'ชื่อม้วนฟิล์ม',
+                          tr('ชื่อม้วนฟิล์ม', 'Roll name'),
                           roll.label,
                           clear: true,
                         );
@@ -263,9 +301,9 @@ class _LabPanelState extends State<LabPanel> {
               const Divider(),
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'เนกาทีฟ',
+                      tr('เนกาทีฟ', 'Negatives'),
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         color: Color(0xff594532),
@@ -273,14 +311,14 @@ class _LabPanelState extends State<LabPanel> {
                     ),
                   ),
                   PopupMenuButton<String>(
-                    tooltip: 'ตัวเลือกเนกาทีฟ',
+                    tooltip: tr('ตัวเลือกเนกาทีฟ', 'Negative options'),
                     enabled: !busy,
                     onSelected: (_) => _act(() => _discard(roll, number)),
-                    itemBuilder: (_) => const [
+                    itemBuilder: (_) => [
                       PopupMenuItem(
                         value: 'discard',
                         child: Text(
-                          'ทิ้งเนกาทีฟ',
+                          tr('ทิ้งเนกาทีฟ', 'Discard negatives'),
                           style: TextStyle(color: Color(0xffac3818)),
                         ),
                       ),
@@ -303,11 +341,14 @@ class _LabPanelState extends State<LabPanel> {
                                 ),
                               ),
                             ),
-                      child: const Column(
+                      child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(Icons.local_movies_outlined),
-                          Text('ส่องเนกาทีฟ', textAlign: TextAlign.center),
+                          Text(
+                            tr('ส่องเนกาทีฟ', 'View strip'),
+                            textAlign: TextAlign.center,
+                          ),
                         ],
                       ),
                     ),
@@ -316,11 +357,11 @@ class _LabPanelState extends State<LabPanel> {
                   Expanded(
                     child: OutlinedButton(
                       onPressed: busy ? null : () => _act(() => _copy(roll)),
-                      child: const Column(
+                      child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(Icons.add_photo_alternate_outlined),
-                          Text('อัดเพิ่ม'),
+                          Text(tr('อัดเพิ่ม', 'Reprint')),
                         ],
                       ),
                     ),
@@ -347,21 +388,33 @@ class _LabPanelState extends State<LabPanel> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'ห้องล้างฟิล์ม',
+          tr('ห้องล้างฟิล์ม', 'Photo lab'),
           style: Theme.of(context).textTheme.headlineMedium,
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('แจ้งเมื่อซองพร้อมรับ'),
+          title: Text(
+            tr('แจ้งเมื่อซองพร้อมรับ', 'Notify me when prints are ready'),
+          ),
           value: widget.enabled,
           onChanged: busy ? null : widget.onToggle,
         ),
         if (widget.notificationError)
-          const Text('แจ้งเตือนไม่ได้ ตรวจเวลารับได้ที่แล็บ'),
-        Text('กล่องเนกาทีฟ ${widget.negatives.length}/${lab.boxSize} ม้วน'),
+          Text(
+            tr(
+              'แจ้งเตือนไม่ได้ ตรวจเวลารับได้ที่แล็บ',
+              'Notifications unavailable. Check pickup times here.',
+            ),
+          ),
+        Text(
+          tr(
+            'กล่องเนกาทีฟ ${widget.negatives.length}/${lab.boxSize} ม้วน',
+            'Negative box · ${widget.negatives.length}/${lab.boxSize} rolls',
+          ),
+        ),
         if (_working) const LinearProgressIndicator(),
         if (items.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 40),
             child: Column(
               children: [
@@ -372,10 +425,15 @@ class _LabPanelState extends State<LabPanel> {
                 ),
                 SizedBox(height: 14),
                 Text(
-                  'ยังไม่มีม้วนที่ส่งล้าง',
+                  tr('ยังไม่มีม้วนที่ส่งล้าง', 'No rolls at the lab yet'),
                   style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
                 ),
-                Text('ถ่ายไว้สักรูป แล้วส่งม้วนแรกมาที่นี่'),
+                Text(
+                  tr(
+                    'ถ่ายไว้สักรูป แล้วส่งม้วนแรกมาที่นี่',
+                    'Take a photo and send your first roll here.',
+                  ),
+                ),
               ],
             ),
           ),
@@ -415,8 +473,11 @@ class _CountdownState extends State<_Countdown> {
     String two(int n) => n.toString().padLeft(2, '0');
     return Text(
       left == 0
-          ? 'กำลังตรวจสถานะซอง…'
-          : 'กำลังล้าง · เหลือ ${two(left ~/ 60)}:${two(left % 60)} นาที',
+          ? tr('กำลังตรวจสถานะซอง…', 'Checking envelope…')
+          : tr(
+              'กำลังล้าง · เหลือ ${two(left ~/ 60)}:${two(left % 60)} นาที',
+              'Developing · ${two(left ~/ 60)}:${two(left % 60)} left',
+            ),
       style: const TextStyle(
         color: Color(0xff993417),
         fontWeight: FontWeight.w600,

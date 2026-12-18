@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 
 import 'domain.dart';
+import 'language.dart';
 
 /// Android reminders are optional. A tap is only a navigation hint; the
 /// destination must always reload the roll and enforce the current state.
@@ -29,6 +30,8 @@ class Reminders {
       await _channel.invokeMethod<bool>('setEnabled', value) ?? false;
 
   Future<void> sync(List<Roll> rolls) => _channel.invokeMethod<void>('sync', {
+    // Reserved metadata key, outside the 32-digit roll ID namespace.
+    if (isEnglish) '_english': 1,
     for (final roll in rolls)
       if (roll.state == RollState.developing)
         roll.id: (roll.readyAtUtc!.microsecondsSinceEpoch + 999) ~/ 1000,

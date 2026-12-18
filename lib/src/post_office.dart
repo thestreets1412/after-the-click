@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'language.dart';
 import 'bluetooth_link.dart';
 import 'lab.dart';
 
@@ -24,7 +25,10 @@ class PrintSender {
       throw StateError('Wrong friend');
     }
     if (!await verify(session.peer, session.code)) {
-      report('ยกเลิกแล้ว ไม่มีการส่งรูป', null);
+      report(
+        tr('ยกเลิกแล้ว ไม่มีการส่งรูป', 'Cancelled. Your print is still here.'),
+        null,
+      );
       return;
     }
     final offer = resume == null ? await lab.offer(item!, session.peer) : null;
@@ -34,7 +38,17 @@ class PrintSender {
         (d.phase == 'sending' ? await lab.resend(d) : Uint8List(0));
     Future<String> request(int type, List<int> content) async {
       final reply = await link.request(await session.seal(type, content), (f) {
-        if (type == 2) report(f == 1 ? 'รอเพื่อนบันทึกรูป' : 'กำลังส่งรูป', f);
+        if (type == 2) {
+          report(
+            f == 1
+                ? tr(
+                    'รอเพื่อนบันทึกรูป',
+                    'Waiting for your friend to save the print',
+                  )
+                : tr('กำลังส่งรูป', 'Sending print'),
+            f,
+          );
+        }
       });
       final response =
           jsonDecode(utf8.decode(await session.open(type + 10, reply))) as List;
@@ -44,14 +58,20 @@ class PrintSender {
       return response[2] as String;
     }
 
-    report('รอเพื่อนยืนยัน', null);
+    report(tr('รอเพื่อนยืนยัน', 'Waiting for your friend to confirm'), null);
     var status = await request(
       1,
       utf8.encode(jsonEncode([d.id, d.digest, data.length])),
     );
     if (status == 'declined') {
       await lab.confirmRejection(d);
-      report('เพื่อนไม่ได้รับรูป รูปยังอยู่ที่เดิม', null);
+      report(
+        tr(
+          'เพื่อนไม่ได้รับรูป รูปยังอยู่ที่เดิม',
+          'Your friend declined. Your print is still here.',
+        ),
+        null,
+      );
       return;
     }
     if (status == 'accept') {
@@ -64,12 +84,24 @@ class PrintSender {
     }
     // Only a durable receipt from the intended device may retire this print.
     await lab.acknowledge(d.id, d.peer, d.digest);
-    report('เพื่อนบันทึกแล้ว กำลังยืนยันการย้าย', null);
+    report(
+      tr(
+        'เพื่อนบันทึกแล้ว กำลังยืนยันการย้าย',
+        'Print saved by your friend. Confirming the move…',
+      ),
+      null,
+    );
     if (await request(3, utf8.encode(d.id)) != 'received') {
       throw StateError('Not released');
     }
     await lab.finishSend(d);
-    report('ส่งสำเร็จ · รูปใบนี้ย้ายไปอยู่กับเพื่อนแล้ว', 1);
+    report(
+      tr(
+        'ส่งสำเร็จ · รูปใบนี้ย้ายไปอยู่กับเพื่อนแล้ว',
+        'Delivered · Your friend now has this print',
+      ),
+      1,
+    );
   }
 }
 
@@ -87,7 +119,13 @@ class PrintReceiver {
       final pair = await PairSession.create(lab);
       await pair.bind(packet, sender: false);
       _session = pair;
-      report('รอผู้ส่ง · รหัส ${pair.code}', null);
+      report(
+        tr(
+          'รอผู้ส่ง · รหัส ${pair.code}',
+          'Waiting for sender · Code ${pair.code}',
+        ),
+        null,
+      );
       return pair.hello;
     }
     final pair = _session!;
@@ -103,23 +141,35 @@ class PrintReceiver {
         if (size < 5) throw StateError('Missing data');
         if (await verify(pair.peer, pair.code)) {
           phase = 'accept';
-          report('รอรับภาพจากเพื่อน', 0);
+          report(tr('รอรับภาพจากเพื่อน', 'Waiting for your friend’s print'), 0);
         } else {
           await lab.rejectIncoming(id!, pair.peer, digest!);
           phase = 'declined';
-          report('ปฏิเสธแล้ว', null);
+          report(tr('ปฏิเสธแล้ว', 'Declined'), null);
         }
       }
     } else if (type == 2 && phase == 'accept' && size == body.length) {
       await lab.holdIncoming(id!, pair.peer, digest!, body);
       phase = 'held';
-      report('บันทึกรูปแล้ว รอผู้ส่งยืนยัน', null);
+      report(
+        tr(
+          'บันทึกรูปแล้ว รอผู้ส่งยืนยัน',
+          'Print saved. Waiting for sender confirmation',
+        ),
+        null,
+      );
     } else if (type == 3 &&
         (phase == 'held' || phase == 'received') &&
         utf8.decode(body) == id) {
       await lab.releaseIncoming(id!, pair.peer, digest!);
       phase = 'received';
-      report('ได้รับรูปแล้ว · ดูในอัลบั้มจากเพื่อน', 1);
+      report(
+        tr(
+          'ได้รับรูปแล้ว · ดูในอัลบั้มจากเพื่อน',
+          'Received · Find your print in Albums',
+        ),
+        1,
+      );
     } else {
       throw StateError('Unexpected record');
     }

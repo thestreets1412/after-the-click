@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'lab.dart';
 import 'negative_strip.dart' show editName;
+import 'language.dart';
 import 'print_viewer.dart';
 
 Future<String?> showCreateAlbumDialog(BuildContext context, LocalLab lab) =>
@@ -47,15 +48,18 @@ class _CreateAlbumState extends State<_CreateAlbum> {
     canPop: !saving,
     child: AlertDialog(
       scrollable: true,
-      title: const Text('สร้างอัลบั้ม'),
+      title: Text(tr('สร้างอัลบั้ม', 'Create album')),
       content: TextField(
         autofocus: true,
         enabled: !saving,
         decoration: InputDecoration(
-          labelText: 'ชื่ออัลบั้ม',
-          hintText: 'เช่น เชียงใหม่เดือนธันวาคม',
+          labelText: tr('ชื่ออัลบั้ม', 'Album name'),
+          hintText: tr('เช่น เชียงใหม่เดือนธันวาคม', 'December in Chiang Mai'),
           errorText: failed
-              ? 'สร้างไม่ได้ ตรวจพื้นที่ว่างแล้วลองอีกครั้ง'
+              ? tr(
+                  'สร้างไม่ได้ ตรวจพื้นที่ว่างแล้วลองอีกครั้ง',
+                  'Could not create album. Check storage and try again.',
+                )
               : null,
           errorMaxLines: 3,
         ),
@@ -65,11 +69,13 @@ class _CreateAlbumState extends State<_CreateAlbum> {
       actions: [
         TextButton(
           onPressed: saving ? null : () => Navigator.pop(context),
-          child: const Text('ยกเลิก'),
+          child: Text(tr('ยกเลิก', 'Cancel')),
         ),
         FilledButton(
           onPressed: title.isEmpty || saving ? null : _save,
-          child: Text(saving ? 'กำลังสร้าง…' : 'สร้าง'),
+          child: Text(
+            saving ? tr('กำลังสร้าง…', 'Creating…') : tr('สร้าง', 'Create'),
+          ),
         ),
       ],
     ),
@@ -101,7 +107,7 @@ class _AlbumsPageState extends State<AlbumsPage> {
       if (action == 'rename') {
         final title = await editName(
           context,
-          'เปลี่ยนชื่ออัลบั้ม',
+          tr('เปลี่ยนชื่ออัลบั้ม', 'Rename album'),
           album.title,
         );
         if (title == null) return;
@@ -115,23 +121,37 @@ class _AlbumsPageState extends State<AlbumsPage> {
           context: context,
           builder: (ctx) => AlertDialog(
             scrollable: true,
-            title: Text('ทิ้งอัลบั้ม “${album.title}” ไหม?'),
+            title: Text(
+              tr(
+                'ทิ้งอัลบั้ม “${album.title}” ไหม?',
+                'Discard “${album.title}”?',
+              ),
+            ),
             content: Text(
               ids.isEmpty
-                  ? 'อัลบั้มนี้ว่างอยู่ เมื่อลบแล้วจะกู้คืนไม่ได้'
-                  : 'รูปที่ยังไม่ได้ย้ายออกทั้ง ${ids.length} ใบ รวมข้อความและลายมือด้านหลังจะหายถาวร หากต้องการเก็บไว้ ให้ย้ายรูปออกก่อน\n\nรูปที่ย้ายออกแล้วและเนกาทีฟที่เก็บไว้จะยังอยู่',
+                  ? tr(
+                      'อัลบั้มนี้ว่างอยู่ เมื่อลบแล้วจะกู้คืนไม่ได้',
+                      'This empty album will be permanently deleted.',
+                    )
+                  : tr(
+                      'รูปที่ยังไม่ได้ย้ายออกทั้ง ${ids.length} ใบ รวมข้อความและลายมือด้านหลังจะหายถาวร หากต้องการเก็บไว้ ให้ย้ายรูปออกก่อน\n\nรูปที่ย้ายออกแล้วและเนกาทีฟที่เก็บไว้จะยังอยู่',
+                      'All remaining prints (${ids.length}), notes and handwriting will be permanently deleted. Move any prints you want to keep first.\n\nPrints already moved and saved negatives will stay intact.',
+                    ),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('ยกเลิก'),
+                child: Text(tr('ยกเลิก', 'Cancel')),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(ctx, true),
                 child: Text(
                   ids.isEmpty
-                      ? 'ยืนยันทิ้งอัลบั้ม'
-                      : 'ทิ้งอัลบั้มและรูป ${ids.length} ใบ',
+                      ? tr('ยืนยันทิ้งอัลบั้ม', 'Discard album')
+                      : tr(
+                          'ทิ้งอัลบั้มและรูป ${ids.length} ใบ',
+                          'Discard album and prints (${ids.length})',
+                        ),
                 ),
               ),
             ],
@@ -143,7 +163,14 @@ class _AlbumsPageState extends State<AlbumsPage> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('ตรวจรายการในอัลบั้มอีกครั้งก่อนทำต่อ')),
+          SnackBar(
+            content: Text(
+              tr(
+                'ตรวจรายการในอัลบั้มอีกครั้งก่อนทำต่อ',
+                'Check the album contents again before continuing.',
+              ),
+            ),
+          ),
         );
       }
     } finally {
@@ -161,7 +188,7 @@ class _AlbumsPageState extends State<AlbumsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('อัลบั้ม')),
+    appBar: AppBar(title: Text(tr('อัลบั้ม', 'Albums'))),
     body: SafeArea(
       child: Center(
         child: ConstrainedBox(
@@ -184,12 +211,15 @@ class _AlbumsPageState extends State<AlbumsPage> {
                         FilledButton.icon(
                           onPressed: _create,
                           icon: const Icon(Icons.add),
-                          label: const Text('สร้างอัลบั้ม'),
+                          label: Text(tr('สร้างอัลบั้ม', 'Create album')),
                         ),
                         const SizedBox(height: 24),
                         if (items.isEmpty)
-                          const Text(
-                            'ยังไม่มีอัลบั้ม เมื่อเปิดซองแล้ว คุณสามารถย้ายรูปมาเก็บที่นี่ได้',
+                          Text(
+                            tr(
+                              'ยังไม่มีอัลบั้ม เมื่อเปิดซองแล้ว คุณสามารถย้ายรูปมาเก็บที่นี่ได้',
+                              'Open an envelope to move prints into your first album.',
+                            ),
                           ),
                       ],
                     );
@@ -216,21 +246,27 @@ class _AlbumsPageState extends State<AlbumsPage> {
                     title: Text(album.title),
                     subtitle: Text(
                       limit == null
-                          ? '${album.count} รูป'
-                          : '${album.count}/$limit รูป${album.count >= limit ? ' · เต็มแล้ว' : ''}',
+                          ? tr(
+                              '${album.count} รูป',
+                              '${album.count} ${album.count == 1 ? 'print' : 'prints'}',
+                            )
+                          : tr(
+                              '${album.count}/$limit รูป${album.count >= limit ? ' · เต็มแล้ว' : ''}',
+                              '${album.count}/$limit prints${album.count >= limit ? ' · Full' : ''}',
+                            ),
                     ),
                     trailing: PopupMenuButton<String>(
-                      tooltip: 'จัดการอัลบั้ม',
+                      tooltip: tr('จัดการอัลบั้ม', 'Manage album'),
                       onSelected: (action) => _manage(album, action),
-                      itemBuilder: (_) => const [
+                      itemBuilder: (_) => [
                         PopupMenuItem(
                           value: 'rename',
-                          child: Text('เปลี่ยนชื่ออัลบั้ม'),
+                          child: Text(tr('เปลี่ยนชื่ออัลบั้ม', 'Rename album')),
                         ),
                         PopupMenuItem(
                           value: 'discard',
                           child: Text(
-                            'ทิ้งอัลบั้ม',
+                            tr('ทิ้งอัลบั้ม', 'Discard album'),
                             style: TextStyle(color: Color(0xffac3818)),
                           ),
                         ),
@@ -294,11 +330,14 @@ class _AlbumPageState extends State<_AlbumPage> {
           }
           final items = snapshot.requireData;
           if (items.isEmpty) {
-            return const Center(
+            return Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
                 child: Text(
-                  'ยังไม่มีรูปในอัลบั้มนี้\nเปิดซองที่แล็บแล้วเลือกรูปที่จะย้ายมา',
+                  tr(
+                    'ยังไม่มีรูปในอัลบั้มนี้\nเปิดซองที่แล็บแล้วเลือกรูปที่จะย้ายมา',
+                    'This album is empty\nOpen an envelope at the lab and move prints here.',
+                  ),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -330,8 +369,10 @@ class _AlbumPageState extends State<_AlbumPage> {
                             alignment: Alignment.topCenter,
                             children: [
                               Semantics(
-                                label:
-                                    'เปิดรูปที่ ${index + 1} จาก ${items.length}',
+                                label: tr(
+                                  'เปิดรูปที่ ${index + 1} จาก ${items.length}',
+                                  'Open print ${index + 1} of ${items.length}',
+                                ),
                                 button: true,
                                 child: Material(
                                   elevation: 5,
@@ -433,9 +474,9 @@ class _ThumbnailState extends State<_Thumbnail> {
     future: image,
     builder: (_, snapshot) {
       if (snapshot.hasError) {
-        return const Icon(
+        return Icon(
           Icons.broken_image_outlined,
-          semanticLabel: 'อ่านรูปไม่ได้',
+          semanticLabel: tr('อ่านรูปไม่ได้', 'Could not read print'),
         );
       }
       if (!snapshot.hasData) {
@@ -459,7 +500,9 @@ class _Retry extends StatelessWidget {
     child: TextButton.icon(
       onPressed: retry,
       icon: const Icon(Icons.refresh),
-      label: const Text('โหลดอัลบั้มไม่ได้ ลองอีกครั้ง'),
+      label: Text(
+        tr('โหลดอัลบั้มไม่ได้ ลองอีกครั้ง', 'Could not load albums. Try again'),
+      ),
     ),
   );
 }

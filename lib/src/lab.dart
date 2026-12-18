@@ -13,6 +13,7 @@ import 'database.dart' show LabDatabase;
 import 'domain.dart';
 import 'files.dart';
 import 'film.dart';
+import 'language.dart';
 
 part 'journal.dart';
 part 'exchange.dart';

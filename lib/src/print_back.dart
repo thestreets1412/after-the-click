@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'language.dart';
 import 'lab.dart';
 
 const _fonts = ['Mali', 'Itim', 'Sriracha', 'Charm', 'Pridi'];
@@ -103,13 +104,13 @@ class PrintBack extends StatelessWidget {
         children: [
           if (note.isNotEmpty || design.strokes.isEmpty)
             Text(
-              note.isEmpty ? 'ด้านหลังยังว่าง' : note,
+              note.isEmpty ? tr('ด้านหลังยังว่าง', 'The back is blank') : note,
               textAlign: design.align,
               style: design.style,
             ),
           if (design.strokes.isNotEmpty)
             Semantics(
-              label: 'ลายมือด้านหลังภาพ',
+              label: tr('ลายมือด้านหลังภาพ', 'Handwriting on the back'),
               child: AspectRatio(
                 aspectRatio: 320 / 220,
                 child: CustomPaint(
@@ -180,16 +181,21 @@ class _BackEditorState extends State<BackEditor> {
       final discard = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('ออกโดยไม่บันทึกไหม?'),
-          content: const Text('ข้อความและลายมือที่เพิ่งแก้จะหายไป'),
+          title: Text(tr('ออกโดยไม่บันทึกไหม?', 'Leave without saving?')),
+          content: Text(
+            tr(
+              'ข้อความและลายมือที่เพิ่งแก้จะหายไป',
+              'You will lose your latest notes and handwriting.',
+            ),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('เขียนต่อ'),
+              child: Text(tr('เขียนต่อ', 'Keep writing')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('ไม่บันทึก'),
+              child: Text(tr('ไม่บันทึก', 'Discard changes')),
             ),
           ],
         ),
@@ -228,7 +234,7 @@ class _BackEditorState extends State<BackEditor> {
                 minimumSize: const Size(48, 48),
               ),
               child: Text(
-                'กข $f',
+                tr('กข $f', 'Aa $f'),
                 style: TextStyle(
                   fontFamily: f,
                   fontSize: 17,
@@ -243,26 +249,26 @@ class _BackEditorState extends State<BackEditor> {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           tool(
-            'ลดขนาด',
+            tr('ลดขนาด', 'Smaller'),
             Icons.remove,
             false,
             design.size <= 13 ? null : () => setState(() => design.size -= 2),
           ),
           Text('${design.size.round()}'),
           tool(
-            'เพิ่มขนาด',
+            tr('เพิ่มขนาด', 'Larger'),
             Icons.add,
             false,
             design.size >= 37 ? null : () => setState(() => design.size += 2),
           ),
           tool(
-            'ตัวหนา',
+            tr('ตัวหนา', 'Bold'),
             Icons.format_bold,
             design.bold,
             () => setState(() => design.bold = !design.bold),
           ),
           tool(
-            'ตัวเอียง',
+            tr('ตัวเอียง', 'Italic'),
             Icons.format_italic,
             design.italic,
             () => setState(() => design.italic = !design.italic),
@@ -270,10 +276,10 @@ class _BackEditorState extends State<BackEditor> {
           for (final a in [TextAlign.left, TextAlign.center, TextAlign.right])
             tool(
               a == TextAlign.left
-                  ? 'ชิดซ้าย'
+                  ? tr('ชิดซ้าย', 'Align left')
                   : a == TextAlign.center
-                  ? 'กึ่งกลาง'
-                  : 'ชิดขวา',
+                  ? tr('กึ่งกลาง', 'Center')
+                  : tr('ชิดขวา', 'Align right'),
               a == TextAlign.left
                   ? Icons.format_align_left
                   : a == TextAlign.center
@@ -290,11 +296,11 @@ class _BackEditorState extends State<BackEditor> {
         maxLines: 8,
         textAlign: design.align,
         style: design.style,
-        decoration: const InputDecoration(
+        decoration: InputDecoration(
           filled: true,
           fillColor: _page,
           border: OutlineInputBorder(),
-          hintText: 'เขียนสิ่งที่อยากจำ…',
+          hintText: tr('เขียนสิ่งที่อยากจำ…', 'Write something to remember…'),
         ),
       ),
     ],
@@ -322,14 +328,19 @@ class _BackEditorState extends State<BackEditor> {
         alignment: WrapAlignment.center,
         children: [
           tool(
-            'ปากกา',
+            tr('ปากกา', 'Pen'),
             Icons.edit,
             !erase,
             () => setState(() => erase = false),
           ),
-          tool('ยางลบ', null, erase, () => setState(() => erase = true)),
           tool(
-            'ย้อนกลับหนึ่งเส้น',
+            tr('ยางลบ', 'Eraser'),
+            null,
+            erase,
+            () => setState(() => erase = true),
+          ),
+          tool(
+            tr('ย้อนกลับหนึ่งเส้น', 'Undo stroke'),
             Icons.undo,
             false,
             design.strokes.isEmpty
@@ -337,7 +348,7 @@ class _BackEditorState extends State<BackEditor> {
                 : () => setState(() => redo.add(design.strokes.removeLast())),
           ),
           tool(
-            'ทำซ้ำ',
+            tr('ทำซ้ำ', 'Redo'),
             Icons.redo,
             false,
             redo.isEmpty
@@ -351,13 +362,13 @@ class _BackEditorState extends State<BackEditor> {
         children: [
           for (final (i, ink) in _inks.indexed)
             IconButton(
-              tooltip: const [
-                'ดำ',
-                'น้ำเงิน',
-                'แดงอิฐ',
-                'เขียว',
-                'ม่วง',
-                'น้ำตาล',
+              tooltip: [
+                tr('ดำ', 'Black'),
+                tr('น้ำเงิน', 'Blue'),
+                tr('แดงอิฐ', 'Brick red'),
+                tr('เขียว', 'Green'),
+                tr('ม่วง', 'Purple'),
+                tr('น้ำตาล', 'Brown'),
               ][i],
               onPressed: () => setState(() {
                 erase = false;
@@ -375,7 +386,11 @@ class _BackEditorState extends State<BackEditor> {
       ),
       Row(
         children: [
-          Text(erase ? 'ขนาดยางลบ' : 'ขนาดปากกา'),
+          Text(
+            erase
+                ? tr('ขนาดยางลบ', 'Eraser size')
+                : tr('ขนาดปากกา', 'Pen size'),
+          ),
           Expanded(
             child: Slider(
               min: 1,
@@ -443,8 +458,13 @@ class _BackEditorState extends State<BackEditor> {
       ),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
-        title: const Text('เขียนด้วยปากกาสไตลัสเท่านั้น'),
-        subtitle: const Text('เปิดเพื่อกันรอยจากนิ้วหรือฝ่ามือ'),
+        title: Text(tr('เขียนด้วยปากกาสไตลัสเท่านั้น', 'Stylus only')),
+        subtitle: Text(
+          tr(
+            'เปิดเพื่อกันรอยจากนิ้วหรือฝ่ามือ',
+            'Ignore marks from fingers and palms',
+          ),
+        ),
         value: stylusOnly,
         onChanged: (v) => setState(() => stylusOnly = v),
       ),
@@ -460,15 +480,15 @@ class _BackEditorState extends State<BackEditor> {
     child: Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          tooltip: 'ยกเลิก',
+          tooltip: tr('ยกเลิก', 'Cancel'),
           onPressed: cancel,
           icon: const Icon(Icons.close),
         ),
-        title: const Text('หลังรูป'),
+        title: Text(tr('หลังรูป', 'Back of print')),
         actions: [
           TextButton(
             onPressed: saving ? null : save,
-            child: const Text('บันทึก'),
+            child: Text(tr('บันทึก', 'Save')),
           ),
         ],
       ),
@@ -483,17 +503,22 @@ class _BackEditorState extends State<BackEditor> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   if (failed)
-                    const Text('บันทึกไม่ได้ ตรวจพื้นที่ว่างแล้วลองอีกครั้ง'),
+                    Text(
+                      tr(
+                        'บันทึกไม่ได้ ตรวจพื้นที่ว่างแล้วลองอีกครั้ง',
+                        'Could not save. Check device storage and try again.',
+                      ),
+                    ),
                   SegmentedButton<bool>(
-                    segments: const [
+                    segments: [
                       ButtonSegment(
                         value: false,
-                        label: Text('พิมพ์'),
+                        label: Text(tr('พิมพ์', 'Type')),
                         icon: Icon(Icons.text_fields),
                       ),
                       ButtonSegment(
                         value: true,
-                        label: Text('ลายมือ'),
+                        label: Text(tr('ลายมือ', 'Draw')),
                         icon: Icon(Icons.draw_outlined),
                       ),
                     ],
@@ -511,8 +536,14 @@ class _BackEditorState extends State<BackEditor> {
                   const SizedBox(height: 12),
                   Text(
                     draw
-                        ? 'ลายมือจะแสดงใต้ข้อความ'
-                        : 'ใช้รูปแบบเดียวกับข้อความทั้งใบ',
+                        ? tr(
+                            'ลายมือจะแสดงใต้ข้อความ',
+                            'Handwriting appears below the text',
+                          )
+                        : tr(
+                            'ใช้รูปแบบเดียวกับข้อความทั้งใบ',
+                            'Formatting applies to the entire note',
+                          ),
                     textAlign: TextAlign.center,
                   ),
                 ],
@@ -617,7 +648,7 @@ class _FullPrintState extends State<FullPrint> {
             top: 6,
             left: 8,
             child: IconButton.filled(
-              tooltip: 'ออกจากเต็มจอ',
+              tooltip: tr('ออกจากเต็มจอ', 'Exit full screen'),
               onPressed: () => Navigator.pop(context),
               icon: const Icon(Icons.close),
             ),
@@ -630,7 +661,11 @@ class _FullPrintState extends State<FullPrint> {
               child: FilledButton.icon(
                 onPressed: () => setState(() => back = !back),
                 icon: const Icon(Icons.flip),
-                label: Text(back ? 'ดูด้านหน้า' : 'พลิกด้านหลัง'),
+                label: Text(
+                  back
+                      ? tr('ดูด้านหน้า', 'Show front')
+                      : tr('พลิกด้านหลัง', 'Flip over'),
+                ),
               ),
             ),
           ),

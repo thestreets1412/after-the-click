@@ -1,15 +1,29 @@
 import 'dart:typed_data';
 
-enum Film {
-  natural('Original', 'สีธรรมชาติ', 0xff486a5e),
-  honey('Sunday', 'แดดอุ่น สีทองนุ่ม', 0xffb85a20),
-  coast('Seaside', 'ฟ้าอมเขียว สีจาง', 0xff37647a),
-  mono('Noir', 'ขาวดำ เงาเข้ม', 0xff33332f),
-  sunset('Sunset', 'ทองอุ่น แสงฟุ้งหลังล้าง', 0xffcb4822),
-  nightlife('Nightlife', 'นีออนสด แสงฟุ้งหลังล้าง', 0xff543971);
+import 'language.dart';
 
-  const Film(this.name, this.description, this.ink);
-  final String name, description;
+enum Film {
+  natural('Original', 'สีธรรมชาติ', 'Natural colours', 0xff486a5e),
+  honey('Sunday', 'แดดอุ่น สีทองนุ่ม', 'Soft, golden sunlight', 0xffb85a20),
+  coast('Seaside', 'ฟ้าอมเขียว สีจาง', 'Faded blue-green tones', 0xff37647a),
+  mono('Noir', 'ขาวดำ เงาเข้ม', 'Black and white, deep shadows', 0xff33332f),
+  sunset(
+    'Sunset',
+    'ทองอุ่น แสงฟุ้งหลังล้าง',
+    'Warm gold, glow after development',
+    0xffcb4822,
+  ),
+  nightlife(
+    'Nightlife',
+    'นีออนสด แสงฟุ้งหลังล้าง',
+    'Vivid neon, glow after development',
+    0xff543971,
+  );
+
+  const Film(this.name, this._thai, this._english, this.ink);
+  final String name;
+  final String _thai, _english;
+  String get description => tr(_thai, _english);
   final int ink;
 }
 

@@ -7,6 +7,7 @@ import 'albums_page.dart' show showCreateAlbumDialog;
 import 'files.dart';
 import 'lab.dart';
 import 'transfer_page.dart';
+import 'language.dart';
 import 'print_back.dart';
 
 /// Only reads through LocalLab, including when launched from an album.
@@ -63,14 +64,28 @@ class _PrintViewerState extends State<PrintViewer> {
       await action();
     } on StateError catch (e) {
       if (e.message == 'Album full') {
-        _say('อัลบั้มเต็ม รูปยังอยู่ที่เดิม');
+        _say(
+          tr(
+            'อัลบั้มเต็ม รูปยังอยู่ที่เดิม',
+            'Album full. Your print stayed in place.',
+          ),
+        );
       } else {
-        _error = 'เปิดรายการไม่ได้ กรุณาตรวจสถานะซองอีกครั้ง';
+        _error = tr(
+          'เปิดรายการไม่ได้ กรุณาตรวจสถานะซองอีกครั้ง',
+          'Could not open prints. Check the envelope and try again.',
+        );
       }
     } on AssetCorrupt {
-      _error = 'อ่านภาพไม่ได้ กรุณาตรวจไฟล์ต้นฉบับ';
+      _error = tr(
+        'อ่านภาพไม่ได้ กรุณาตรวจไฟล์ต้นฉบับ',
+        'Cannot read the image. Check the original file.',
+      );
     } catch (_) {
-      _error = 'ทำรายการไม่สำเร็จ ตรวจพื้นที่ว่างแล้วลองอีกครั้ง';
+      _error = tr(
+        'ทำรายการไม่สำเร็จ ตรวจพื้นที่ว่างแล้วลองอีกครั้ง',
+        'Check device storage and try again.',
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -134,7 +149,10 @@ class _PrintViewerState extends State<PrintViewer> {
               fit: BoxFit.contain,
               width: double.infinity,
               height: double.infinity,
-              semanticLabel: 'ภาพเฟรม ${_print.ordinal}',
+              semanticLabel: tr(
+                'ภาพเฟรม ${_print.ordinal}',
+                'Photo frame ${_print.ordinal}',
+              ),
             ),
             back: PrintBack(note: _print.note, design: _design),
             step: (step) async {
@@ -164,11 +182,13 @@ class _PrintViewerState extends State<PrintViewer> {
         child: ListView(
           shrinkWrap: true,
           children: [
-            const ListTile(title: Text('ย้ายรูปพร้อมข้อความ')),
+            ListTile(
+              title: Text(tr('ย้ายรูปพร้อมข้อความ', 'Move print and notes')),
+            ),
             if (_print.albumId != null)
               ListTile(
                 leading: const Icon(Icons.mail_outline),
-                title: const Text('กลับไปที่ซอง'),
+                title: Text(tr('กลับไปที่ซอง', 'Back to envelope')),
                 onTap: () => Navigator.pop(sheet, ''),
               ),
             for (final album in albums)
@@ -178,14 +198,20 @@ class _PrintViewerState extends State<PrintViewer> {
                   title: Text(album.title),
                   subtitle: Text(
                     album.capacity == null
-                        ? '${album.count} รูป'
-                        : '${album.count}/${album.capacity} รูป',
+                        ? tr(
+                            '${album.count} รูป',
+                            '${album.count} ${album.count == 1 ? 'print' : 'prints'}',
+                          )
+                        : tr(
+                            '${album.count}/${album.capacity} รูป',
+                            '${album.count}/${album.capacity} prints',
+                          ),
                   ),
                   onTap: () => Navigator.pop(sheet, album.id),
                 ),
             ListTile(
               leading: const Icon(Icons.add),
-              title: const Text('สร้างอัลบั้มใหม่'),
+              title: Text(tr('สร้างอัลบั้มใหม่', 'New album')),
               onTap: () => Navigator.pop(sheet, 'new'),
             ),
           ],
@@ -198,7 +224,11 @@ class _PrintViewerState extends State<PrintViewer> {
     if (!mounted || destination == null) return;
     await lab.move(_print.id, destination.isEmpty ? null : destination);
     await _load(null);
-    _say(destination.isEmpty ? 'ย้ายกลับซองแล้ว' : 'ย้ายเข้าอัลบั้มแล้ว');
+    _say(
+      destination.isEmpty
+          ? tr('ย้ายกลับซองแล้ว', 'Returned to envelope')
+          : tr('ย้ายเข้าอัลบั้มแล้ว', 'Moved to album'),
+    );
   }
 
   Future<bool> _confirm(String title, String detail, String label) async =>
@@ -210,7 +240,7 @@ class _PrintViewerState extends State<PrintViewer> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialog, false),
-              child: const Text('ยกเลิก'),
+              child: Text(tr('ยกเลิก', 'Cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialog, true),
@@ -223,9 +253,15 @@ class _PrintViewerState extends State<PrintViewer> {
 
   Future<void> _reprint() async {
     if (!await _confirm(
-      'อัดเฟรม ${_print.ordinal} เพิ่มไหม?',
-      'ใบใหม่จะอยู่ในซองเดิม ด้านหลังว่าง รูปและข้อความใบเดิมยังอยู่',
-      'อัดเพิ่ม 1 ใบ',
+      tr(
+        'อัดเฟรม ${_print.ordinal} เพิ่มไหม?',
+        'Reprint frame ${_print.ordinal}?',
+      ),
+      tr(
+        'ใบใหม่จะอยู่ในซองเดิม ด้านหลังว่าง รูปและข้อความใบเดิมยังอยู่',
+        'The new print goes in the same envelope with a blank back. Your original and notes stay intact.',
+      ),
+      tr('อัดเพิ่ม 1 ใบ', 'Add one print'),
     )) {
       return;
     }
@@ -242,15 +278,24 @@ class _PrintViewerState extends State<PrintViewer> {
     }
     await _load(id);
     _retryKeys.remove(id);
-    _say('อัดเพิ่มแล้ว 1 ใบในซองเดิม');
+    _say(
+      tr(
+        'อัดเพิ่มแล้ว 1 ใบในซองเดิม',
+        'One print added to the original envelope',
+      ),
+    );
   }
 
   Future<void> _discardPrint() async {
     if (!await _confirm(
-      'ทิ้งรูปใบนี้ไหม?',
-      'รูปใบนี้และข้อความด้านหลังจะหายถาวร ใบอื่นยังอยู่ '
-          '${_rights ? 'อัดใหม่ได้แต่ข้อความเดิมจะไม่กลับมา' : 'ไม่มีเนกาทีฟแล้ว จึงอัดใหม่ไม่ได้'}',
-      'ยืนยันทิ้งรูป',
+      tr('ทิ้งรูปใบนี้ไหม?', 'Discard this print?'),
+      tr(
+        'รูปใบนี้และข้อความด้านหลังจะหายถาวร ใบอื่นยังอยู่ '
+            '${_rights ? 'อัดใหม่ได้แต่ข้อความเดิมจะไม่กลับมา' : 'ไม่มีเนกาทีฟแล้ว จึงอัดใหม่ไม่ได้'}',
+        'This permanently deletes the print and its notes. Other prints stay intact. ${_rights ? 'You can reprint the photo, but the notes will be lost.' : 'The negative is gone, so you cannot reprint this photo.'}',
+      ),
+
+      tr('ยืนยันทิ้งรูป', 'Discard print'),
     )) {
       return;
     }
@@ -264,15 +309,21 @@ class _PrintViewerState extends State<PrintViewer> {
     final number = (await lab.rolls()).indexWhere((r) => r.id == rollId) + 1;
     if (!mounted ||
         !await _confirm(
-          'ทิ้งเนกาทีฟม้วนที่ $number ทั้งม้วนไหม?',
-          'คืน 1 ช่องในกล่อง รูปอัด $count ใบและข้อความยังอยู่ แต่อัดเพิ่มไม่ได้อีกทุกเฟรมในม้วนนี้',
-          'ยืนยันทิ้งเนกาทีฟ',
+          tr(
+            'ทิ้งเนกาทีฟม้วนที่ $number ทั้งม้วนไหม?',
+            'Discard all negatives for roll $number?',
+          ),
+          tr(
+            'คืน 1 ช่องในกล่อง รูปอัด $count ใบและข้อความยังอยู่ แต่อัดเพิ่มไม่ได้อีกทุกเฟรมในม้วนนี้',
+            'This frees one slot. You keep your prints ($count) and notes but lose the ability to reprint every frame in this roll.',
+          ),
+          tr('ยืนยันทิ้งเนกาทีฟ', 'Discard negatives'),
         )) {
       return;
     }
     await lab.discardNegative(rollId);
     await _load(_print.id);
-    _say('คืนช่องเนกาทีฟแล้ว 1 ช่อง');
+    _say(tr('คืนช่องเนกาทีฟแล้ว 1 ช่อง', 'One negative slot freed'));
   }
 
   @override
@@ -280,7 +331,11 @@ class _PrintViewerState extends State<PrintViewer> {
     final album = widget.albumId != null;
     return Scaffold(
       appBar: AppBar(
-        title: Text(album ? 'รูปในอัลบั้ม' : 'รูปในซอง'),
+        title: Text(
+          album
+              ? tr('รูปในอัลบั้ม', 'Album prints')
+              : tr('รูปในซอง', 'Envelope prints'),
+        ),
         actions: [
           if (!_busy && _error == null && _items.isNotEmpty)
             IconButton(
@@ -295,11 +350,11 @@ class _PrintViewerState extends State<PrintViewer> {
                 await _load(id);
               }),
               icon: const Icon(Icons.bluetooth),
-              tooltip: 'ส่งให้เพื่อน',
+              tooltip: tr('ส่งให้เพื่อน', 'Send to a friend'),
             ),
           if (!_busy && _error == null && _items.isNotEmpty)
             IconButton(
-              tooltip: 'ดูเต็มจอ',
+              tooltip: tr('ดูเต็มจอ', 'Full screen'),
               onPressed: _full,
               icon: const Icon(Icons.fullscreen),
             ),
@@ -317,13 +372,15 @@ class _PrintViewerState extends State<PrintViewer> {
                     TextButton(
                       onPressed: () =>
                           _run(() => _load(_items.isEmpty ? null : _print.id)),
-                      child: const Text('โหลดอีกครั้ง'),
+                      child: Text(tr('โหลดอีกครั้ง', 'Reload')),
                     ),
                   ],
                 )
               : _items.isEmpty
               ? Text(
-                  album ? 'ไม่มีรูปในอัลบั้มนี้แล้ว' : 'ไม่มีรูปในซองนี้แล้ว',
+                  album
+                      ? tr('ไม่มีรูปในอัลบั้มนี้แล้ว', 'This album is empty')
+                      : tr('ไม่มีรูปในซองนี้แล้ว', 'This envelope is empty'),
                 )
               : _viewer(),
         ),
@@ -341,7 +398,7 @@ class _PrintViewerState extends State<PrintViewer> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               IconButton(
-                tooltip: 'ใบก่อนหน้า',
+                tooltip: tr('ใบก่อนหน้า', 'Previous print'),
                 onPressed: _index == 0
                     ? null
                     : () => _run(() => _show(_index - 1)),
@@ -349,13 +406,16 @@ class _PrintViewerState extends State<PrintViewer> {
               ),
               Flexible(
                 child: Text(
-                  'ใบที่ ${_index + 1}/${_items.length}   ·   เฟรม ${_print.ordinal}',
+                  tr(
+                    'ใบที่ ${_index + 1}/${_items.length}   ·   เฟรม ${_print.ordinal}',
+                    'Print ${_index + 1}/${_items.length}   ·   Frame ${_print.ordinal}',
+                  ),
                   style: const TextStyle(fontWeight: FontWeight.bold),
                   textAlign: TextAlign.center,
                 ),
               ),
               IconButton(
-                tooltip: 'ใบถัดไป',
+                tooltip: tr('ใบถัดไป', 'Next print'),
                 onPressed: _index + 1 == _items.length
                     ? null
                     : () => _run(() => _show(_index + 1)),
@@ -396,7 +456,7 @@ class _PrintViewerState extends State<PrintViewer> {
                             TextButton.icon(
                               onPressed: () => _run(_edit),
                               icon: const Icon(Icons.edit_outlined),
-                              label: const Text('เขียนข้อความ'),
+                              label: Text(tr('เขียนข้อความ', 'Write a note')),
                             ),
                           ],
                         )
@@ -404,7 +464,10 @@ class _PrintViewerState extends State<PrintViewer> {
                           _pixels!,
                           key: const ValueKey('print-front'),
                           fit: BoxFit.contain,
-                          semanticLabel: 'ภาพเฟรม ${_print.ordinal}',
+                          semanticLabel: tr(
+                            'ภาพเฟรม ${_print.ordinal}',
+                            'Photo frame ${_print.ordinal}',
+                          ),
                         ),
                 ),
               ),
@@ -414,7 +477,11 @@ class _PrintViewerState extends State<PrintViewer> {
           FilledButton.icon(
             onPressed: () => setState(() => _back = !_back),
             icon: const Icon(Icons.flip),
-            label: Text(_back ? 'ดูด้านหน้า' : 'พลิกด้านหลัง'),
+            label: Text(
+              _back
+                  ? tr('ดูด้านหน้า', 'Show front')
+                  : tr('พลิกด้านหลัง', 'Flip over'),
+            ),
           ),
           Wrap(
             alignment: WrapAlignment.center,
@@ -422,13 +489,13 @@ class _PrintViewerState extends State<PrintViewer> {
               TextButton.icon(
                 onPressed: () => _run(_move),
                 icon: const Icon(Icons.drive_file_move_outline),
-                label: const Text('ย้ายรูป'),
+                label: Text(tr('ย้ายรูป', 'Move')),
               ),
               if (_rights)
                 TextButton.icon(
                   onPressed: () => _run(_reprint),
                   icon: const Icon(Icons.add_photo_alternate_outlined),
-                  label: const Text('อัดเพิ่ม'),
+                  label: Text(tr('อัดเพิ่ม', 'Reprint')),
                 ),
             ],
           ),
@@ -438,12 +505,12 @@ class _PrintViewerState extends State<PrintViewer> {
             children: [
               TextButton(
                 onPressed: () => _run(_discardPrint),
-                child: const Text('ทิ้งรูปใบนี้'),
+                child: Text(tr('ทิ้งรูปใบนี้', 'Discard print')),
               ),
               if (_rights)
                 TextButton(
                   onPressed: () => _run(_discardNegative),
-                  child: const Text('ทิ้งเนกาทีฟทั้งม้วน'),
+                  child: Text(tr('ทิ้งเนกาทีฟทั้งม้วน', 'Discard negatives')),
                 ),
             ],
           ),

@@ -294,14 +294,16 @@ extension Exchange on LocalLab {
     );
     final parcel = _unpack(row.read<Uint8List>('payload'));
     final at = _now;
+    final giftTitle = tr('จากเพื่อน', 'From friends');
     await _exec(
-      "INSERT INTO rolls(id,state,submitted_us,ready_us,label) VALUES(?,'opened',?,?,'จากเพื่อน')",
-      [roll, at - Roll.developmentTime.inMicroseconds, at],
+      "INSERT INTO rolls(id,state,submitted_us,ready_us,label) VALUES(?,'opened',?,?,?)",
+      [roll, at - Roll.developmentTime.inMicroseconds, at, giftTitle],
     );
     await _exec("INSERT INTO envelopes VALUES(?,?,?)", [roll, at, at]);
     await _exec('INSERT INTO frames VALUES(?,?,1,NULL)', [out.frame, roll]);
     await _exec(
-      "INSERT OR IGNORE INTO albums(id,title) VALUES('gift-inbox','จากเพื่อน')",
+      "INSERT OR IGNORE INTO albums(id,title) VALUES('gift-inbox',?)",
+      [giftTitle],
     );
     await _exec(
       "INSERT INTO prints(id,frame_id,render_id,album_id,note,design,origin,op_id) VALUES(?,?,?,'gift-inbox',?,?,'initial',?)",

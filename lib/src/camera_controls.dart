@@ -1,3 +1,5 @@
+import 'language.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'film.dart';
@@ -69,7 +71,7 @@ class ReleaseButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Tooltip(
-    message: wind ? 'ขึ้นฟิล์ม' : 'ถ่ายรูป',
+    message: wind ? tr('ขึ้นฟิล์ม', 'Wind film') : tr('ถ่ายรูป', 'Take photo'),
     child: Container(
       height: 78,
       width: 78,
@@ -174,11 +176,16 @@ Future<Film?> pickFilm(BuildContext context, Film current) =>
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'เลือกโทนฟิล์ม',
+              Text(
+                tr('เลือกโทนฟิล์ม', 'Choose film tone'),
                 style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
               ),
-              const Text('ใช้ตั้งแต่รูปถัดไป เปลี่ยนได้ก่อนถ่ายเท่านั้น'),
+              Text(
+                tr(
+                  'ใช้ตั้งแต่รูปถัดไป เปลี่ยนได้ก่อนถ่ายเท่านั้น',
+                  'Applies from your next shot. Choose before shooting.',
+                ),
+              ),
               const SizedBox(height: 12),
               for (final film in Film.values)
                 InkWell(
@@ -283,10 +290,10 @@ class LensRing extends StatelessWidget {
             style: TextButton.styleFrom(foregroundColor: paper),
             child: Text(
               value != null
-                  ? 'กลับ AF'
+                  ? tr('กลับ AF', 'Use AF')
                   : manual
                   ? 'AF  /  MF'
-                  : 'AF · แตะเพื่อโฟกัส',
+                  : tr('AF · แตะเพื่อโฟกัส', 'AF · Tap to focus'),
             ),
           ),
           if (value != null)
@@ -295,11 +302,17 @@ class LensRing extends StatelessWidget {
                 builder: (context, box) => Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Row(
+                    Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('ใกล้', style: TextStyle(color: paper)),
-                        Text('ไกล  ', style: TextStyle(color: paper)),
+                        Text(
+                          tr('ใกล้', 'Near'),
+                          style: const TextStyle(color: paper),
+                        ),
+                        Text(
+                          tr('ไกล  ', 'Far  '),
+                          style: const TextStyle(color: paper),
+                        ),
                       ],
                     ),
                     SliderTheme(
@@ -316,8 +329,10 @@ class LensRing extends StatelessWidget {
                         child: Slider(
                           value: value!,
                           onChanged: enabled ? change : null,
-                          semanticFormatterCallback: (v) =>
-                              'ระยะโฟกัส ${(v * 100).round()}%',
+                          semanticFormatterCallback: (v) => tr(
+                            'ระยะโฟกัส ${(v * 100).round()}%',
+                            'Focus distance ${(v * 100).round()}%',
+                          ),
                         ),
                       ),
                     ),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show FileSystemException;
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
@@ -17,6 +18,8 @@ import 'transfer_page.dart';
 import 'albums_page.dart';
 import 'lab_panel.dart';
 import 'reminders.dart';
+import 'language.dart';
+import 'welcome.dart';
 
 const _paper = Color(0xfffbefdc);
 const _ink = Color(0xff292621);
@@ -32,69 +35,84 @@ typedef CameraStore = ({
 });
 
 class CameraApp extends StatelessWidget {
-  CameraApp({super.key, required this.camera, required LocalLab lab})
-    : storage = lab,
-      store = (
-        rolls: lab.rolls,
-        start: lab.startRoll,
-        capture: lab.capture,
-        status: lab.operationStatus,
-        submit: lab.submit,
-      );
+  CameraApp({
+    super.key,
+    required this.camera,
+    required LocalLab lab,
+    this.preferences,
+  }) : storage = lab,
+       store = (
+         rolls: lab.rolls,
+         start: lab.startRoll,
+         capture: lab.capture,
+         status: lab.operationStatus,
+         submit: lab.submit,
+       );
 
   @visibleForTesting
   const CameraApp.withStore({
     super.key,
     required this.camera,
     required this.store,
-  }) : storage = null;
+  }) : storage = null,
+       preferences = null;
+  final StudioPreferences? preferences;
 
   final LocalLab? storage;
   final CameraDevice camera;
   final CameraStore store;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'After the Click',
-    debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      scaffoldBackgroundColor: _paper,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: _rust,
-        primary: _rust,
-        surface: _paper,
-        onSurface: _ink,
-      ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: _paper,
-        foregroundColor: _ink,
-        centerTitle: false,
-      ),
-      dividerColor: const Color(0xffc9b796),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(64, 48),
-          foregroundColor: _ink,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+  Widget build(BuildContext context) => ValueListenableBuilder<String>(
+    valueListenable: language,
+    builder: (_, code, _) => MaterialApp(
+      locale: Locale(code),
+      supportedLocales: const [Locale('th'), Locale('en')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      title: 'After the Click',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        scaffoldBackgroundColor: _paper,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: _rust,
+          primary: _rust,
+          surface: _paper,
+          onSurface: _ink,
         ),
-      ),
-      filledButtonTheme: const FilledButtonThemeData(
-        style: ButtonStyle(
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(
-              borderRadius: BorderRadius.all(Radius.circular(8)),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: _paper,
+          foregroundColor: _ink,
+          centerTitle: false,
+        ),
+        dividerColor: const Color(0xffc9b796),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(64, 48),
+            foregroundColor: _ink,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
             ),
           ),
-          minimumSize: WidgetStatePropertyAll(Size(64, 48)),
+        ),
+        filledButtonTheme: const FilledButtonThemeData(
+          style: ButtonStyle(
+            shape: WidgetStatePropertyAll(
+              RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(Radius.circular(8)),
+              ),
+            ),
+            minimumSize: WidgetStatePropertyAll(Size(64, 48)),
+          ),
         ),
       ),
+      home: _Studio(camera, store, storage, preferences),
     ),
-    home: _Studio(camera, store, storage),
   );
 }
 
 class _Studio extends StatefulWidget {
-  const _Studio(this.camera, this.store, this.storage);
+  const _Studio(this.camera, this.store, this.storage, this.preferences);
+  final StudioPreferences? preferences;
   final LocalLab? storage;
   final CameraDevice camera;
   final CameraStore store;
@@ -106,6 +124,111 @@ class _Studio extends StatefulWidget {
 enum _Lens { idle, starting, live, denied, failed }
 
 class _StudioState extends State<_Studio> with WidgetsBindingObserver {
+  late bool _tour = widget.preferences?.showWelcome ?? false;
+
+  Future<void> _savePreferences() async {
+    try {
+      await widget.preferences!.save();
+    } on FileSystemException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              tr(
+                'บันทึกการตั้งค่าไม่ได้ กรุณาตรวจพื้นที่ว่าง',
+                'Settings could not be saved. Check free space.',
+              ),
+            ),
+          ),
+        );
+      }
+    }
+  }
+
+  void _language() {
+    language.value = isEnglish ? 'th' : 'en';
+    unawaited(_savePreferences());
+    if (!_busy) _run();
+  }
+
+  void _finishTour() {
+    setState(() => _tour = false);
+    widget.preferences!.showWelcome = false;
+    unawaited(_savePreferences());
+  }
+
+  Future<void> _settingsSheet() async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                tr('ตั้งค่าและคู่มือ', 'Settings & guide'),
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              ListTile(
+                leading: const Icon(Icons.language),
+                title: Text(tr('ภาษา', 'Language')),
+                trailing: Text(isEnglish ? 'ภาษาไทย' : 'English'),
+                onTap: () => Navigator.pop(sheet, 'language'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.mail_outline),
+                title: Text(tr('เปิดซองตัวอย่าง', 'Explore sample envelope')),
+                subtitle: Text(
+                  tr(
+                    'ลองพลิกรูปและส่องเนกาทีฟโดยไม่ใช้ฟิล์ม',
+                    'Try prints and negatives without using film',
+                  ),
+                ),
+                onTap: () => Navigator.pop(sheet, 'sample'),
+              ),
+              const Divider(),
+              for (final step in [
+                (
+                  Icons.camera_alt_outlined,
+                  tr(
+                    'เริ่มม้วนใหม่ ถ่ายได้ 12 รูป ขึ้นฟิล์มหลังถ่ายแต่ละครั้ง',
+                    'Start a 12-shot roll. Wind the film after each shot.',
+                  ),
+                ),
+                (
+                  Icons.hourglass_bottom,
+                  tr(
+                    'ส่งล้างได้แม้ถ่ายไม่ครบ รอ $_delay แล้วไปรับซองที่แล็บ',
+                    'Send even a partial roll to the lab. Collect it after $_delay.',
+                  ),
+                ),
+                (
+                  Icons.photo_album_outlined,
+                  tr(
+                    'เปิดซอง แตะสองครั้งเพื่อพลิกรูป แล้วเลือกย้ายเข้าอัลบั้ม',
+                    'Open the envelope, double-tap to flip a print and move it into an album.',
+                  ),
+                ),
+              ])
+                ListTile(leading: Icon(step.$1), title: Text(step.$2)),
+              const SizedBox(height: 16),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+    if (action == 'language') {
+      _language();
+      return;
+    }
+    _requested = false;
+    if (_lens != _Lens.idle) _stop();
+    setState(() => _tour = true);
+  }
+
   Inventory? _bag;
   StudioTab _tab = StudioTab.camera;
   bool get _lab => _tab == StudioTab.lab;
@@ -119,9 +242,12 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'ปิดการเชื่อมต่อก่อนเปลี่ยนหน้า เพื่อไม่ให้การรับรูปขาดช่วง',
+              tr(
+                'ปิดการเชื่อมต่อก่อนเปลี่ยนหน้า เพื่อไม่ให้การรับรูปขาดช่วง',
+                'Disconnect before switching tabs to avoid interrupting the transfer.',
+              ),
             ),
           ),
         );
@@ -143,7 +269,8 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
   bool _wind = false;
   Timer? _deadline;
   bool get _quick => widget.storage?.quickDevelopment ?? false;
-  String get _delay => _quick ? '2 นาที' : '48 ชั่วโมง';
+  String get _delay =>
+      _quick ? tr('2 นาที', '2 minutes') : tr('48 ชั่วโมง', '48 hours');
 
   void _scheduleDeadline() {
     _deadline?.cancel();
@@ -235,9 +362,12 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
       final enabled = await _reminders!.setEnabled(value);
       if (value && !enabled && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'ยังไม่ได้รับสิทธิ์แจ้งเตือน รับซองที่แล็บได้ตามเดิม',
+              tr(
+                'ยังไม่ได้รับสิทธิ์แจ้งเตือน รับซองที่แล็บได้ตามเดิม',
+                'Notifications are off. Collect your envelope at the lab.',
+              ),
             ),
           ),
         );
@@ -245,7 +375,14 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
     } on Exception {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('เปลี่ยนการแจ้งเตือนไม่สำเร็จ')),
+          SnackBar(
+            content: Text(
+              tr(
+                'เปลี่ยนการแจ้งเตือนไม่สำเร็จ',
+                'Could not update notifications',
+              ),
+            ),
+          ),
         );
       }
     }
@@ -307,7 +444,14 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(
-            const SnackBar(content: Text('กล้องนี้ปรับโฟกัสตามที่เลือกไม่ได้')),
+            SnackBar(
+              content: Text(
+                tr(
+                  'กล้องนี้ปรับโฟกัสตามที่เลือกไม่ได้',
+                  'This camera cannot focus at that setting.',
+                ),
+              ),
+            ),
           );
       }
     } finally {
@@ -390,7 +534,15 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
     } catch (e) {
       if (!mounted) return;
       if (_lens == _Lens.live) _stop();
-      _error = _pending == null ? 'ทำรายการไม่สำเร็จ ลองตรวจสถานะอีกครั้ง' : 'ยังยืนยันการบันทึกไม่ได้ ตรวจพื้นที่ว่างแล้วลองบันทึกรูปเดิมอีกครั้ง';
+      _error = _pending == null
+          ? tr(
+              'ทำรายการไม่สำเร็จ ลองตรวจสถานะอีกครั้ง',
+              'Something went wrong. Check status and try again.',
+            )
+          : tr(
+              'ยังยืนยันการบันทึกไม่ได้ ตรวจพื้นที่ว่างแล้วลองบันทึกรูปเดิมอีกครั้ง',
+              'Save unconfirmed. Check free space and retry saving this shot.',
+            );
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -499,18 +651,23 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text('ส่งล้าง ${roll.count} รูป?'),
+          title: Text(
+            tr('ส่งล้าง ${roll.count} รูป?', 'Develop ${roll.count} photos?'),
+          ),
           content: Text(
-            '${remaining > 0 ? 'ช่องที่เหลือ $remaining ช่องจะใช้ไม่ได้อีก\n' : ''}ปิดม้วนแล้วรอ $_delay จึงจะรับซองได้',
+            tr(
+              '${remaining > 0 ? 'ช่องที่เหลือ $remaining ช่องจะใช้ไม่ได้อีก\n' : ''}ปิดม้วนแล้วรอ $_delay จึงจะรับซองได้',
+              '${remaining > 0 ? "You will lose $remaining unused frames.\n" : ""}Collect your envelope after $_delay.',
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('ยกเลิก'),
+              child: Text(tr('ยกเลิก', 'Cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('ยืนยันส่งล้าง'),
+              child: Text(tr('ยืนยันส่งล้าง', 'Send to lab')),
             ),
           ],
         ),
@@ -524,20 +681,26 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: _onCamera,
-    onPopInvokedWithResult: (didPop, _) {
-      if (!didPop) _select(StudioTab.camera);
-    },
-    child: Scaffold(
-      bottomNavigationBar: StudioBar(
-        tab: _tab,
-        hasLibrary: widget.storage != null,
-        onSelect: _canNavigate ? _select : null,
-      ),
-      body: _page(),
-    ),
-  );
+  Widget build(BuildContext context) => _tour
+      ? WelcomePage(
+          english: isEnglish,
+          onLanguage: _language,
+          onDone: _finishTour,
+        )
+      : PopScope(
+          canPop: _onCamera,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _select(StudioTab.camera);
+          },
+          child: Scaffold(
+            bottomNavigationBar: StudioBar(
+              tab: _tab,
+              hasLibrary: widget.storage != null,
+              onSelect: _canNavigate ? _select : null,
+            ),
+            body: _page(),
+          ),
+        );
 
   Widget _page() {
     final lab = widget.storage;
@@ -635,6 +798,13 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
                         ),
                       ),
                     ),
+                    if (widget.preferences != null)
+                      IconButton(
+                        key: const ValueKey('studio-settings'),
+                        tooltip: tr('ตั้งค่าและคู่มือ', 'Settings & guide'),
+                        icon: const Icon(Icons.settings_outlined),
+                        onPressed: _canNavigate ? _settingsSheet : null,
+                      ),
                   ],
                 ),
                 const Divider(color: _ink),
@@ -645,7 +815,9 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
                         ? null
                         : () => _run(_pending == null ? null : _save),
                     child: Text(
-                      _pending == null ? 'ตรวจสถานะ' : 'ลองบันทึกอีกครั้ง',
+                      _pending == null
+                          ? tr('ตรวจสถานะ', 'Check status')
+                          : tr('ลองบันทึกอีกครั้ง', 'Retry saving'),
                     ),
                   ),
                 ] else if (_lab && widget.storage != null)
@@ -739,14 +911,14 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
                 ),
               ),
             if (_wind)
-              const Positioned(
+              Positioned(
                 bottom: 16,
                 child: ColoredBox(
                   color: Color(0xcc191916),
                   child: Padding(
                     padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     child: Text(
-                      'ขึ้นฟิล์มเพื่อถ่ายต่อ',
+                      tr('ขึ้นฟิล์มเพื่อถ่ายต่อ', 'Wind to continue'),
                       style: TextStyle(color: _paper),
                     ),
                   ),
@@ -806,7 +978,10 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
             color: _ink,
           ),
         ),
-        const Text('โทนฟิล์ม', style: TextStyle(fontSize: 12, color: _ink)),
+        Text(
+          tr('โทนฟิล์ม', 'Film tone'),
+          style: TextStyle(fontSize: 12, color: _ink),
+        ),
       ],
     ),
   );
@@ -815,7 +990,7 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
     mainAxisAlignment: MainAxisAlignment.center,
     children: [
       IconButton(
-        tooltip: 'ลดความสว่าง',
+        tooltip: tr('ลดความสว่าง', 'Darker'),
         onPressed: _busy || _light <= -2
             ? null
             : () => setState(() => _light--),
@@ -823,7 +998,7 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
       ),
       Flexible(
         child: Semantics(
-          label: 'ความสว่าง $_light',
+          label: tr('ความสว่าง $_light', 'Exposure $_light'),
           child: FittedBox(
             child: Row(
               children: [
@@ -853,7 +1028,7 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
         ),
       ),
       IconButton(
-        tooltip: 'เพิ่มความสว่าง',
+        tooltip: tr('เพิ่มความสว่าง', 'Brighter'),
         onPressed: _busy || _light >= 2 ? null : () => setState(() => _light++),
         icon: const Icon(Icons.add),
       ),
@@ -862,7 +1037,7 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
 
   Widget _sendButton(int count) => OutlinedButton(
     onPressed: !_busy && count > 0 ? _submit : null,
-    child: const Text('ส่งล้าง'),
+    child: Text(tr('ส่งล้าง', 'Develop')),
   );
 
   List<Widget> _cameraView(Roll? roll) {
@@ -888,12 +1063,15 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
             Expanded(
               child: TextButton(
                 onPressed: !_busy && count > 0 ? _submit : null,
-                child: const Column(
+                child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(Icons.mail_outline, size: 26),
                     SizedBox(height: 6),
-                    Text('ส่งล้าง', style: TextStyle(fontSize: 16)),
+                    Text(
+                      tr('ส่งล้าง', 'Develop'),
+                      style: TextStyle(fontSize: 16),
+                    ),
                   ],
                 ),
               ),
@@ -904,10 +1082,13 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
         Center(
           child: Text(
             _busy
-                ? 'กำลังเก็บภาพ…'
+                ? tr('กำลังเก็บภาพ…', 'Saving…')
                 : _wind
-                ? 'แตะลูกศรเพื่อขึ้นฟิล์ม'
-                : 'ดูรูปได้หลังเปิดซองเท่านั้น',
+                ? tr('แตะลูกศรเพื่อขึ้นฟิล์ม', 'Tap the arrow to wind')
+                : tr(
+                    'ดูรูปได้หลังเปิดซองเท่านั้น',
+                    'View photos after opening the envelope',
+                  ),
             style: const TextStyle(color: Color(0xff665542)),
           ),
         ),
@@ -932,7 +1113,10 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
           Padding(
             padding: const EdgeInsets.only(top: 10),
             child: Text(
-              'กระเป๋าฟิล์ม  ${_bag!.stock}/${_bag!.bag} ม้วน',
+              tr(
+                'กระเป๋าฟิล์ม  ${_bag!.stock}/${_bag!.bag} ม้วน',
+                'Film bag  ${_bag!.stock}/${_bag!.bag} rolls',
+              ),
               textAlign: TextAlign.center,
             ),
           ),
@@ -960,10 +1144,10 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
         const SizedBox(height: 23),
         Text(
           full
-              ? 'หมดม้วนพอดี'
+              ? tr('หมดม้วนพอดี', 'End of the roll')
               : count > 0
-              ? 'กลับมาถ่ายต่อกัน'
-              : 'วันนี้อยากเก็บอะไรไว้',
+              ? tr('กลับมาถ่ายต่อกัน', 'Pick up where you left off')
+              : tr('วันนี้อยากเก็บอะไรไว้', 'What will you remember today?'),
           style: const TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 27,
@@ -974,10 +1158,19 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
         const SizedBox(height: 7),
         Text(
           full
-              ? 'ครบ 12 รูปแล้ว ส่งล้างแล้วแวะมารับซองในอีก $_delay'
+              ? tr(
+                  'ครบ 12 รูปแล้ว ส่งล้างแล้วแวะมารับซองในอีก $_delay',
+                  'All 12 frames exposed. Send to the lab and collect after $_delay.',
+                )
               : count > 0
-              ? 'เหลือ ${12 - count} ช่อง จะถ่ายต่อหรือส่งล้างเลยก็ได้'
-              : 'ฟิล์มหนึ่งม้วนเก็บได้ 12 รูป ถ่ายแล้วดูย้อนหลังหรือถ่ายแก้ไม่ได้ ส่งล้างแล้วรอ $_delay',
+              ? tr(
+                  'เหลือ ${12 - count} ช่อง จะถ่ายต่อหรือส่งล้างเลยก็ได้',
+                  '${12 - count} frames left. Keep shooting or send to the lab.',
+                )
+              : tr(
+                  'ฟิล์มหนึ่งม้วนเก็บได้ 12 รูป ถ่ายแล้วดูย้อนหลังหรือถ่ายแก้ไม่ได้ ส่งล้างแล้วรอ $_delay',
+                  '12 shots per roll. No previews or retakes. Developing takes $_delay after you send the roll.',
+                ),
           style: const TextStyle(fontSize: 16, height: 1.5),
         ),
         const SizedBox(height: 17),
@@ -985,12 +1178,18 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
         if (_lens == _Lens.denied || _lens == _Lens.failed) ...[
           Text(
             _lens == _Lens.denied
-                ? 'กรุณาอนุญาตให้ใช้กล้องเพื่อถ่ายรูป'
-                : 'เปิดกล้องไม่ได้ โปรดลองอีกครั้ง',
+                ? tr(
+                    'กรุณาอนุญาตให้ใช้กล้องเพื่อถ่ายรูป',
+                    'Allow camera access to take a photo.',
+                  )
+                : tr(
+                    'เปิดกล้องไม่ได้ โปรดลองอีกครั้ง',
+                    'Camera unavailable. Try again.',
+                  ),
           ),
           TextButton(
             onPressed: _busy ? null : _settings,
-            child: const Text('เปิดการตั้งค่า'),
+            child: Text(tr('เปิดการตั้งค่า', 'Open settings')),
           ),
         ],
         if (!full)
@@ -1006,24 +1205,30 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
               label: Text(
                 roll == null
                     ? _bag?.stock == 0
-                          ? 'ฟิล์มหมด · ไปร้านฟิล์ม'
-                          : 'เริ่มม้วนใหม่'
+                          ? tr(
+                              'ฟิล์มหมด · ไปร้านฟิล์ม',
+                              'Out of film · Visit shop',
+                            )
+                          : tr('เริ่มม้วนใหม่', 'Start a new roll')
                     : count == 0
-                    ? 'เปิดกล้อง'
-                    : 'ถ่ายต่อ',
+                    ? tr('เปิดกล้อง', 'Open camera')
+                    : tr('ถ่ายต่อ', 'Keep shooting'),
               ),
             ),
           ),
         if (count > 0) ...[const SizedBox(height: 10), _sendButton(count)],
         const SizedBox(height: 18),
-        const Row(
+        Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(Icons.lock_outline, size: 17, color: Color(0xff665542)),
             SizedBox(width: 8),
             Expanded(
               child: Text(
-                'รูปอยู่ในเครื่องจนกว่าจะเลือกส่งให้เพื่อน หากถอนแอปหรือทำเครื่องหาย ข้อมูลอาจหายถาวร',
+                tr(
+                  'รูปอยู่ในเครื่องจนกว่าจะเลือกส่งให้เพื่อน หากถอนแอปหรือทำเครื่องหาย ข้อมูลอาจหายถาวร',
+                  'Photos stay here until you give them to a friend. Losing this device or deleting the app may erase them permanently.',
+                ),
                 style: TextStyle(
                   fontSize: 14,
                   height: 1.45,
@@ -1038,25 +1243,32 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
   }
 
   List<Widget> _labView() => [
-    const Text(
-      'แล็บ',
+    Text(
+      tr('แล็บ', 'Lab'),
       style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
     ),
     const SizedBox(height: 16),
     if (_rolls.every((r) => r.submittedAtUtc == null))
-      const Text('ยังไม่มีม้วนที่ส่งล้าง'),
+      Text(tr('ยังไม่มีม้วนที่ส่งล้าง', 'No rolls at the lab yet')),
     for (final (i, roll) in _rolls.indexed.toList().reversed)
       if (roll.submittedAtUtc != null) ...[
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.mail_outline, color: _rust),
-          title: Text('ม้วนที่ ${i + 1} · ${roll.count} รูป'),
+          title: Text(
+            tr(
+              'ม้วนที่ ${i + 1} · ${roll.count} รูป',
+              'Roll ${i + 1} · ${roll.count} photos',
+            ),
+          ),
           subtitle: Text(switch (roll.state) {
-            RollState.developing =>
+            RollState.developing => tr(
               'กำลังล้าง · รับได้ ${_date(roll.readyAtUtc!.toLocal())}',
-            RollState.ready => 'พร้อมรับซอง',
-            RollState.sealed => 'รับซองแล้ว',
-            RollState.opened => 'เปิดซองแล้ว',
+              'Developing · Ready ${_date(roll.readyAtUtc!.toLocal())}',
+            ),
+            RollState.ready => tr('พร้อมรับซอง', 'Ready for pickup'),
+            RollState.sealed => tr('รับซองแล้ว', 'Collected'),
+            RollState.opened => tr('เปิดซองแล้ว', 'Opened'),
             _ => '',
           }),
         ),
@@ -1066,6 +1278,9 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
 
   String _date(DateTime value) {
     String two(int n) => n.toString().padLeft(2, '0');
-    return '${value.day}/${value.month}/${value.year}  ${two(value.hour)}:${two(value.minute)} น.';
+    return tr(
+      '${value.day}/${value.month}/${value.year}  ${two(value.hour)}:${two(value.minute)} น.',
+      '${value.day}/${value.month}/${value.year}  ${two(value.hour)}:${two(value.minute)}',
+    );
   }
 }

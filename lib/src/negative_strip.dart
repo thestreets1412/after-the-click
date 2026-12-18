@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import 'domain.dart';
+import 'language.dart';
 import 'lab.dart';
 
 Future<String?> editName(
@@ -23,18 +24,20 @@ Future<String?> editName(
           autofocus: true,
           maxLength: 60,
           onChanged: (s) => update(() => value = s.trim()),
-          decoration: const InputDecoration(hintText: 'เช่น ฤดูร้อนที่บ้านยาย'),
+          decoration: InputDecoration(
+            hintText: tr('เช่น ฤดูร้อนที่บ้านยาย', 'Summer at home'),
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('ยกเลิก'),
+            child: Text(tr('ยกเลิก', 'Cancel')),
           ),
           FilledButton(
             onPressed: value.isEmpty && !clear
                 ? null
                 : () => Navigator.pop(ctx, value),
-            child: const Text('บันทึก'),
+            child: Text(tr('บันทึก', 'Save')),
           ),
         ],
       ),
@@ -87,17 +90,22 @@ class _NegativeStripState extends State<NegativeStrip> {
         backgroundColor: const Color(0xff231f1b),
         foregroundColor: const Color(0xfffbefdc),
         title: Text(
-          roll.label.isEmpty ? 'เนกาทีฟม้วนที่ ${widget.number}' : roll.label,
+          roll.label.isEmpty
+              ? tr(
+                  'เนกาทีฟม้วนที่ ${widget.number}',
+                  'Negative roll ${widget.number}',
+                )
+              : roll.label,
         ),
       ),
       body: SafeArea(
         child: Column(
           children: [
             if (!short)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(top: 22),
                 child: Text(
-                  'ส่องเนกาทีฟ',
+                  tr('ส่องเนกาทีฟ', 'View negatives'),
                   style: TextStyle(
                     color: Color(0xffecd9b4),
                     fontFamily: 'Mali',
@@ -153,14 +161,17 @@ class _NegativeStripState extends State<NegativeStrip> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   IconButton(
-                    tooltip: 'เฟรมก่อนหน้า',
+                    tooltip: tr('เฟรมก่อนหน้า', 'Previous frame'),
                     onPressed: index > 0 ? () => turn(-1) : null,
                     icon: const Icon(Icons.chevron_left),
                   ),
                   Semantics(
                     liveRegion: true,
                     child: Text(
-                      '  เฟรม ${index + 1} / ${roll.count}  ',
+                      tr(
+                        '  เฟรม ${index + 1} / ${roll.count}  ',
+                        '  Frame ${index + 1} / ${roll.count}  ',
+                      ),
                       style: const TextStyle(
                         color: Color(0xfffbefdc),
                         fontSize: 18,
@@ -168,7 +179,7 @@ class _NegativeStripState extends State<NegativeStrip> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'เฟรมถัดไป',
+                    tooltip: tr('เฟรมถัดไป', 'Next frame'),
                     onPressed: index + 1 < roll.count ? () => turn(1) : null,
                     icon: const Icon(Icons.chevron_right),
                   ),
@@ -180,8 +191,11 @@ class _NegativeStripState extends State<NegativeStrip> {
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 28),
                 child: Text(
                   roll.count == 1
-                      ? 'ม้วนนี้มีเฟรมเดียว'
-                      : 'เลื่อนซ้ายหรือขวาเพื่อส่องทีละเฟรม',
+                      ? tr('ม้วนนี้มีเฟรมเดียว', 'This roll has one frame')
+                      : tr(
+                          'เลื่อนซ้ายหรือขวาเพื่อส่องทีละเฟรม',
+                          'Swipe left or right to browse frames',
+                        ),
                   style: const TextStyle(color: Color(0xffddc8ab)),
                 ),
               ),
@@ -223,9 +237,9 @@ class _NegativeFrameState extends State<_NegativeFrame> {
             future: image,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
-                return const Center(
+                return Center(
                   child: Text(
-                    'อ่านเนกาทีฟไม่ได้',
+                    tr('อ่านเนกาทีฟไม่ได้', 'Could not load negative'),
                     style: TextStyle(color: Colors.white),
                   ),
                 );
@@ -261,7 +275,10 @@ class _NegativeFrameState extends State<_NegativeFrame> {
                   child: Image.memory(
                     snapshot.requireData,
                     fit: BoxFit.contain,
-                    semanticLabel: 'เนกาทีฟเฟรม ${widget.ordinal}',
+                    semanticLabel: tr(
+                      'เนกาทีฟเฟรม ${widget.ordinal}',
+                      'Negative frame ${widget.ordinal}',
+                    ),
                     cacheWidth: 960,
                   ),
                 ),

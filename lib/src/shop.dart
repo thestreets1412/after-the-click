@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'language.dart';
 import 'lab.dart';
 
 class FilmShop extends StatefulWidget {
@@ -23,15 +24,26 @@ class _FilmShopState extends State<FilmShop> {
         setState(() {
           bag = next;
           status = switch (product) {
-            Product.film =>
+            Product.film => tr(
               'ใส่ฟิล์มลงกระเป๋าแล้ว · ${bag.stock}/${bag.bag} ม้วน',
-            Product.bag => 'กระเป๋าจุได้ ${bag.bag} ม้วนแล้ว',
-            Product.box => 'กล่องเนกาทีฟจุได้ ${bag.slots} ม้วนแล้ว',
+              'Added one roll · ${bag.stock}/${bag.bag} rolls',
+            ),
+            Product.bag => tr(
+              'กระเป๋าจุได้ ${bag.bag} ม้วนแล้ว',
+              'Your bag now holds ${bag.bag} rolls',
+            ),
+            Product.box => tr(
+              'กล่องเนกาทีฟจุได้ ${bag.slots} ม้วนแล้ว',
+              'Your box now holds ${bag.slots} rolls',
+            ),
           };
         });
       }
     } catch (_) {
-      status = 'เพิ่มไม่ได้ กรุณาตรวจความจุอีกครั้ง';
+      status = tr(
+        'เพิ่มไม่ได้ กรุณาตรวจความจุอีกครั้ง',
+        'Check your remaining space and try again',
+      );
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -67,10 +79,10 @@ class _FilmShopState extends State<FilmShop> {
                 : () => buy(product),
             child: Text(
               full
-                  ? 'เต็มแล้ว'
+                  ? tr('เต็มแล้ว', 'Full')
                   : widget.lab.freeShop
-                  ? '0 พอยต์'
-                  : 'เร็ว ๆ นี้',
+                  ? tr('0 พอยต์', '0 points')
+                  : tr('เร็ว ๆ นี้', 'Coming soon'),
             ),
           ),
         ],
@@ -80,7 +92,7 @@ class _FilmShopState extends State<FilmShop> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('ร้านฟิล์ม')),
+    appBar: AppBar(title: Text(tr('ร้านฟิล์ม', 'Film shop'))),
     body: SafeArea(
       child: Center(
         child: ConstrainedBox(
@@ -103,8 +115,8 @@ class _FilmShopState extends State<FilmShop> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'กระเป๋าฟิล์ม',
+                      Text(
+                        tr('กระเป๋าฟิล์ม', 'Film bag'),
                         style: TextStyle(
                           fontFamily: 'Mali',
                           fontWeight: FontWeight.bold,
@@ -112,7 +124,10 @@ class _FilmShopState extends State<FilmShop> {
                         ),
                       ),
                       Text(
-                        '${bag.stock} / ${bag.bag} ม้วน',
+                        tr(
+                          '${bag.stock} / ${bag.bag} ม้วน',
+                          '${bag.stock} / ${bag.bag} rolls',
+                        ),
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 30,
@@ -151,8 +166,11 @@ class _FilmShopState extends State<FilmShop> {
                         ),
                       ),
                       const SizedBox(height: 14),
-                      const Text(
-                        'รับฟรีวันละ 1 ม้วนอัตโนมัติจนเต็มกระเป๋า แม้วันที่ไม่ได้เปิดแอป',
+                      Text(
+                        tr(
+                          'รับฟรีวันละ 1 ม้วนอัตโนมัติจนเต็มกระเป๋า แม้วันที่ไม่ได้เปิดแอป',
+                          'Get one free roll every day until your bag is full, even on days you stay away.',
+                        ),
                       ),
                     ],
                   ),
@@ -160,26 +178,37 @@ class _FilmShopState extends State<FilmShop> {
               ),
               const SizedBox(height: 18),
               if (widget.lab.freeShop)
-                const Text('โหมดทดลอง · เลือกซื้อได้ฟรี ไม่มีการเรียกเก็บเงิน'),
+                Text(
+                  tr(
+                    'โหมดทดลอง · เลือกซื้อได้ฟรี ไม่มีการเรียกเก็บเงิน',
+                    'Trial mode · All purchases are free',
+                  ),
+                ),
               item(
                 Product.film,
                 Icons.local_movies_outlined,
-                'ฟิล์ม 1 ม้วน',
-                'ถ่ายได้ 12 รูป',
+                tr('ฟิล์ม 1 ม้วน', '1 roll'),
+                tr('ถ่ายได้ 12 รูป', '12 exposures'),
               ),
               const Divider(),
               item(
                 Product.bag,
                 Icons.shopping_bag_outlined,
-                'ขยายกระเป๋า',
-                '${bag.bag} → ${bag.bag + 5} ม้วน',
+                tr('ขยายกระเป๋า', 'Expand bag'),
+                tr(
+                  '${bag.bag} → ${bag.bag + 5} ม้วน',
+                  '${bag.bag} → ${bag.bag + 5} rolls',
+                ),
               ),
               const Divider(),
               item(
                 Product.box,
                 Icons.inventory_2_outlined,
-                'ขยายกล่องเนกาทีฟ',
-                '${bag.slots} → ${bag.slots + 5} ช่อง',
+                tr('ขยายกล่องเนกาทีฟ', 'Expand negative box'),
+                tr(
+                  '${bag.slots} → ${bag.slots + 5} ช่อง',
+                  '${bag.slots} → ${bag.slots + 5} slots',
+                ),
               ),
               Semantics(
                 liveRegion: true,

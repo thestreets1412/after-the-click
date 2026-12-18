@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'language.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'bluetooth_link.dart';
@@ -53,7 +55,9 @@ class _TransferPageState extends State<TransferPage> {
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
         scrollable: true,
-        title: Text(name ?? 'ยืนยันเพื่อนที่อยู่ใกล้'),
+        title: Text(
+          name ?? tr('ยืนยันเพื่อนที่อยู่ใกล้', 'Confirm nearby friend'),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -66,31 +70,49 @@ class _TransferPageState extends State<TransferPage> {
                 color: Color(0xffac3818),
               ),
             ),
-            const Text('ตรวจให้ตรงกับอีกเครื่องก่อนยืนยัน'),
+            Text(
+              tr(
+                'ตรวจให้ตรงกับอีกเครื่องก่อนยืนยัน',
+                'Check that this code matches on both devices.',
+              ),
+            ),
             if (name == null)
               TextField(
                 maxLength: 32,
                 onChanged: (s) => nickname = s.trim(),
-                decoration: const InputDecoration(
-                  labelText: 'ชื่อเพื่อนในเครื่องนี้',
+                decoration: InputDecoration(
+                  labelText: tr(
+                    'ชื่อเพื่อนในเครื่องนี้',
+                    'Friend’s name on this device',
+                  ),
                 ),
               ),
             const SizedBox(height: 12),
             Text(
               sender != null
-                  ? 'ส่งรูปอัดใบนี้พร้อมข้อความและลายมือ เมื่อเพื่อนบันทึกสำเร็จ รูปใบนี้จะถูกลบจากเครื่องคุณอย่างถาวร'
-                  : 'รับรูปอัดพร้อมข้อความและลายมือเข้าอัลบั้มจากเพื่อน',
+                  ? tr(
+                      'ส่งรูปอัดใบนี้พร้อมข้อความและลายมือ เมื่อเพื่อนบันทึกสำเร็จ รูปใบนี้จะถูกลบจากเครื่องคุณอย่างถาวร',
+                      'Send this print with its note and handwriting? When your friend saves it, this print will be permanently removed from your device.',
+                    )
+                  : tr(
+                      'รับรูปอัดพร้อมข้อความและลายมือเข้าอัลบั้มจากเพื่อน',
+                      'Receive this print, note and handwriting in your gift album?',
+                    ),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('ปฏิเสธ'),
+            child: Text(tr('ปฏิเสธ', 'Decline')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(sender != null ? 'ยืนยันย้ายรูป' : 'รับรูป'),
+            child: Text(
+              sender != null
+                  ? tr('ยืนยันย้ายรูป', 'Move print')
+                  : tr('รับรูป', 'Receive'),
+            ),
           ),
         ],
       ),
@@ -99,7 +121,12 @@ class _TransferPageState extends State<TransferPage> {
     if (name == null) {
       await lab.rememberFriend(
         peer,
-        nickname.isEmpty ? 'เพื่อน • ${peer.substring(0, 5)}' : nickname,
+        nickname.isEmpty
+            ? tr(
+                'เพื่อน • ${peer.substring(0, 5)}',
+                'Friend • ${peer.substring(0, 5)}',
+              )
+            : nickname,
       );
     }
     return true;
@@ -111,7 +138,9 @@ class _TransferPageState extends State<TransferPage> {
     final token = ++generation;
     final tx = sending || resume != null;
     report(
-      tx ? 'กำลังค้นหาเครื่องที่เปิดรับรูป…' : 'กำลังเปิด Bluetooth…',
+      tx
+          ? tr('กำลังค้นหาเครื่องที่เปิดรับรูป…', 'Looking for a receiver…')
+          : tr('กำลังเปิด Bluetooth…', 'Starting Bluetooth…'),
       null,
     );
     void update(String text, double? f) {
@@ -120,7 +149,10 @@ class _TransferPageState extends State<TransferPage> {
 
     void error() {
       update(
-        'เชื่อมต่อไม่สำเร็จหรือการส่งขาดช่วง ตรวจ Bluetooth และสิทธิ์อุปกรณ์ใกล้เคียง จากนั้นเปิดรับใหม่ทั้งคู่ หากมีรายการค้าง ให้ส่งต่อกับเครื่องเดิม',
+        tr(
+          'เชื่อมต่อไม่สำเร็จหรือการส่งขาดช่วง ตรวจ Bluetooth และสิทธิ์อุปกรณ์ใกล้เคียง จากนั้นเปิดรับใหม่ทั้งคู่ หากมีรายการค้าง ให้ส่งต่อกับเครื่องเดิม',
+          'Connection interrupted. Check Bluetooth and nearby device permissions. Reopen Receive on both devices. For a pending transfer, resume with the same friend.',
+        ),
         null,
       );
     }
@@ -142,16 +174,28 @@ class _TransferPageState extends State<TransferPage> {
         final inbox = PrintReceiver(lab, verify, update);
         final listener = receiver = BluetoothReceiver(inbox.handle, (n) {
           if (inbox.size > 0 && inbox.phase == 'accept' && (n % 32768 < 520)) {
-            update('กำลังรับภาพ', (n / inbox.size).clamp(0, 1));
+            update(
+              tr('กำลังรับภาพ', 'Receiving print'),
+              (n / inbox.size).clamp(0, 1),
+            );
           }
         }, error);
         await listener.start();
-        update('พร้อมรับรูป · ให้เพื่อนกดส่งตอนนี้', null);
+        update(
+          tr(
+            'พร้อมรับรูป · ให้เพื่อนกดส่งตอนนี้',
+            'Ready to receive · Your friend can send now',
+          ),
+          null,
+        );
       }
     } on StateError catch (e) {
       if (e.message == 'Wrong friend') {
         update(
-          'เครื่องที่พบไม่ตรงกับเพื่อนที่เลือก ยังไม่ได้ส่งรูป กรุณาให้เพื่อนเปิดรับรูปอีกครั้ง',
+          tr(
+            'เครื่องที่พบไม่ตรงกับเพื่อนที่เลือก ยังไม่ได้ส่งรูป กรุณาให้เพื่อนเปิดรับรูปอีกครั้ง',
+            'This device belongs to a different friend. Your print is still here. Ask the selected friend to start receiving again.',
+          ),
           null,
         );
       } else {
@@ -190,7 +234,11 @@ class _TransferPageState extends State<TransferPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text(sending ? 'ส่งรูปให้เพื่อน' : 'รับรูปและรายการค้าง'),
+      title: Text(
+        sending
+            ? tr('ส่งรูปให้เพื่อน', 'Give a print')
+            : tr('รับรูปและรายการค้าง', 'Receive & pending transfers'),
+      ),
     ),
     body: SafeArea(
       child: Center(
@@ -207,7 +255,9 @@ class _TransferPageState extends State<TransferPage> {
               ),
               const SizedBox(height: 16),
               Text(
-                sending ? 'ส่งต่อความทรงจำ' : 'ไปรษณีย์ใกล้ตัว',
+                sending
+                    ? tr('ส่งต่อความทรงจำ', 'Pass on a memory')
+                    : tr('ไปรษณีย์ใกล้ตัว', 'Nearby post'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 25,
@@ -218,13 +268,22 @@ class _TransferPageState extends State<TransferPage> {
               const SizedBox(height: 16),
               Text(
                 sending
-                    ? 'ให้เพื่อนเปิดแท็บรับรูป แล้วกดเปิดรับรูปก่อน วางเครื่องไว้ใกล้กันและเปิดหน้านี้ค้างไว้จนส่งเสร็จ'
-                    : 'เปิดรับรูปทีละใบ ให้ผู้ส่งเลือกส่งรูปผ่าน Bluetooth แล้วตรวจรหัสทั้งสองจอให้ตรงกัน',
+                    ? tr(
+                        'ให้เพื่อนเปิดแท็บรับรูป แล้วกดเปิดรับรูปก่อน วางเครื่องไว้ใกล้กันและเปิดหน้านี้ค้างไว้จนส่งเสร็จ',
+                        'Ask your friend to open the Receive tab and tap Start receiving. Keep both devices nearby and stay on this screen until the transfer finishes.',
+                      )
+                    : tr(
+                        'เปิดรับรูปทีละใบ ให้ผู้ส่งเลือกส่งรูปผ่าน Bluetooth แล้วตรวจรหัสทั้งสองจอให้ตรงกัน',
+                        'Receive one print at a time. Ask the sender to send via Bluetooth, then compare the codes on both devices.',
+                      ),
               ),
               const SizedBox(height: 14),
               if (sending)
-                const Text(
-                  'นี่คือการย้ายรูปอัด ไม่เก็บสำเนาใบนี้ไว้ หากเป็นใบสุดท้ายจะไม่มีรูปนี้ในอัลบั้มของคุณอีก เนกาทีฟที่ยังเก็บไว้จะอยู่เหมือนเดิม',
+                Text(
+                  tr(
+                    'นี่คือการย้ายรูปอัด ไม่เก็บสำเนาใบนี้ไว้ หากเป็นใบสุดท้ายจะไม่มีรูปนี้ในอัลบั้มของคุณอีก เนกาทีฟที่ยังเก็บไว้จะอยู่เหมือนเดิม',
+                    'This print will move to your friend. If it is your last copy, the photo will disappear from your album. Any negatives you kept will stay with you.',
+                  ),
                   style: TextStyle(color: Color(0xff94331b)),
                 ),
               const SizedBox(height: 18),
@@ -245,21 +304,29 @@ class _TransferPageState extends State<TransferPage> {
                 if (!finished)
                   OutlinedButton(
                     onPressed: stop,
-                    child: const Text('ปิดการเชื่อมต่อ'),
+                    child: Text(tr('ปิดการเชื่อมต่อ', 'Disconnect')),
                   ),
                 if (widget.onConnection == null)
                   TextButton(
                     onPressed: () => Navigator.pop(context),
-                    child: const Text('กลับไปที่แอป'),
+                    child: Text(tr('กลับไปที่แอป', 'Back to app')),
                   )
                 else if (finished)
-                  FilledButton(onPressed: stop, child: const Text('เสร็จสิ้น')),
+                  FilledButton(
+                    onPressed: stop,
+                    child: Text(tr('เสร็จสิ้น', 'Done')),
+                  ),
               ] else
                 FutureBuilder<List<Delivery>>(
                   future: pending,
                   builder: (ctx, snap) {
                     if (snap.hasError) {
-                      return const Text('ตรวจรายการไม่ได้ กรุณาลองใหม่');
+                      return Text(
+                        tr(
+                          'ตรวจรายการไม่ได้ กรุณาลองใหม่',
+                          'Could not load transfers. Try again.',
+                        ),
+                      );
                     }
                     if (!snap.hasData) {
                       return const Center(child: CircularProgressIndicator());
@@ -283,14 +350,19 @@ class _TransferPageState extends State<TransferPage> {
                                 child: DropdownButtonFormField<String>(
                                   initialValue: selected,
                                   isExpanded: true,
-                                  decoration: const InputDecoration(
-                                    labelText: 'ผู้รับ',
+                                  decoration: InputDecoration(
+                                    labelText: tr('ผู้รับ', 'Recipient'),
                                     border: OutlineInputBorder(),
                                   ),
                                   items: [
-                                    const DropdownMenuItem(
+                                    DropdownMenuItem(
                                       value: '',
-                                      child: Text('ค้นหาเพื่อนใกล้ตัว'),
+                                      child: Text(
+                                        tr(
+                                          'ค้นหาเพื่อนใกล้ตัว',
+                                          'Find a nearby friend',
+                                        ),
+                                      ),
                                     ),
                                     for (final entry in names.entries)
                                       DropdownMenuItem(
@@ -311,29 +383,42 @@ class _TransferPageState extends State<TransferPage> {
                           FilledButton.icon(
                             onPressed: () => start(),
                             icon: const Icon(Icons.bluetooth),
-                            label: Text(sending ? 'ค้นหาผู้รับ' : 'เปิดรับรูป'),
+                            label: Text(
+                              sending
+                                  ? tr('ค้นหาผู้รับ', 'Find receiver')
+                                  : tr('เปิดรับรูป', 'Start receiving'),
+                            ),
                           ),
                         for (final d in waiting)
                           Card(
                             child: ListTile(
                               title: Text(
                                 d.phase == 'held'
-                                    ? 'รอยืนยันจากผู้ส่ง'
+                                    ? tr(
+                                        'รอยืนยันจากผู้ส่ง',
+                                        'Waiting for the sender',
+                                      )
                                     : d.phase == 'sent'
-                                    ? 'รอส่งคำยืนยันสุดท้าย'
-                                    : 'รูปถูกล็อกระหว่างส่ง',
+                                    ? tr(
+                                        'รอส่งคำยืนยันสุดท้าย',
+                                        'Waiting to send final confirmation',
+                                      )
+                                    : tr(
+                                        'รูปถูกล็อกระหว่างส่ง',
+                                        'Print locked during transfer',
+                                      ),
                               ),
                               subtitle: FutureBuilder<String?>(
                                 future: lab.friendName(d.peer),
                                 builder: (_, s) => Text(
-                                  '${s.data ?? 'เพื่อน'} · ${d.id.substring(0, 6)}',
+                                  '${s.data ?? tr('เพื่อน', 'Friend')} · ${d.id.substring(0, 6)}',
                                 ),
                               ),
                               trailing: d.phase == 'held'
                                   ? null
                                   : TextButton(
                                       onPressed: () => start(resume: d),
-                                      child: const Text('ส่งต่อ'),
+                                      child: Text(tr('ส่งต่อ', 'Resume')),
                                     ),
                             ),
                           ),
@@ -342,8 +427,11 @@ class _TransferPageState extends State<TransferPage> {
                   },
                 ),
               const SizedBox(height: 12),
-              const Text(
-                'หากการส่งสะดุด รูปอาจถูกล็อกไว้ เปิดแท็บรับรูป ทั้งสองเครื่อง ผู้รับเปิดรับใหม่ ผู้ส่งเลือกส่งต่อ หากอีกเครื่องหาย อาจกู้สิทธิ์ไม่ได้',
+              Text(
+                tr(
+                  'หากการส่งสะดุด รูปอาจถูกล็อกไว้ เปิดแท็บรับรูป ทั้งสองเครื่อง ผู้รับเปิดรับใหม่ ผู้ส่งเลือกส่งต่อ หากอีกเครื่องหาย อาจกู้สิทธิ์ไม่ได้',
+                  'If interrupted, the print may stay locked. Open Receive on both devices. The recipient should start receiving again and the sender should tap Resume. Losing access to either device may prevent recovery.',
+                ),
                 style: TextStyle(fontSize: 13),
               ),
             ],
