@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqlite3/sqlite3.dart' show SqliteException;
 
+import 'contact_sheet.dart';
 import 'domain.dart';
 import 'files.dart';
 import 'lab.dart';
@@ -86,34 +87,82 @@ class _LabPanelState extends State<LabPanel> {
 
   Future<void> _view(Roll roll) async {
     if (roll.state == RollState.sealed) await lab.openEnvelope(roll.id);
-    if (!(await lab.roll(roll.id)).visible) return;
+    final opened = await lab.roll(roll.id);
+    if (!mounted || !opened.visible) return;
+    if (roll.state == RollState.sealed && opened.letter.isNotEmpty) {
+      await _readLetter(opened);
+    }
     await _visit(PrintViewer(lab: lab, rollId: roll.id));
   }
 
-  Future<void> _copy(Roll roll) async {
-    final frame = await showDialog<int>(
+  Future<void> _readLetter(Roll roll) async {
+    if (!roll.visible || roll.letter.isEmpty) return;
+    final sent = roll.submittedAtUtc!.toLocal();
+    await showDialog<void>(
       context: context,
-      builder: (ctx) => SimpleDialog(
-        title: Text(tr('อัดเพิ่มลงซอง', 'Add a print to the envelope')),
-        children: [
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: 24),
-            child: Text(
-              tr(
-                'ใบใหม่จะมีด้านหลังว่าง ย้ายเข้าอัลบั้มได้หลังอัด',
-                'The new print has a blank back. You can move it to an album later.',
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xfffff3d9),
+        icon: const Icon(
+          Icons.mark_email_read_outlined,
+          color: Color(0xff964932),
+        ),
+        title: Text(
+          tr('ถึงฉันในวันนี้', 'To my future self'),
+          style: const TextStyle(color: Color(0xff432e22)),
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '${sent.day} / ${sent.month} / ${sent.year}',
+                style: const TextStyle(
+                  color: Color(0xff964932),
+                  letterSpacing: 1.2,
+                ),
               ),
-            ),
+              const Divider(color: Color(0xffc9b491)),
+              Text(
+                roll.letter,
+                style: const TextStyle(
+                  color: Color(0xff432e22),
+                  fontSize: 18,
+                  height: 1.65,
+                ),
+              ),
+            ],
           ),
-          for (var i = 1; i <= roll.count; i++)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(ctx, i),
-              child: Text(tr('เฟรมที่ $i', 'Frame $i')),
-            ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(tr('อ่านจบแล้ว', 'Done')),
+          ),
         ],
       ),
     );
+  }
+
+  Future<void> _copy(Roll roll) async {
+    final frame = await Navigator.of(context).push<int>(
+      MaterialPageRoute(
+        builder: (_) => ContactSheet(
+          lab: lab,
+          roll: roll,
+          reprint: (ordinal) => _reprint(roll, ordinal),
+        ),
+      ),
+    );
     if (frame == null || !mounted) return;
+    final copy = (await lab.prints(roll.id))
+        .lastWhere((p) => p.ordinal == frame);
+    await _visit(
+      PrintViewer(lab: lab, rollId: roll.id, initialPrintId: copy.id),
+    );
+  }
+
+  Future<void> _reprint(Roll roll, int frame) async {
     final request = '${roll.id}:$frame';
     final token = _tokens.putIfAbsent(
       request,
@@ -126,11 +175,6 @@ class _LabPanelState extends State<LabPanel> {
       await lab.reprint(roll.id, frame, token);
     }
     _tokens.remove(request);
-    final copy = (await lab.prints(roll.id))
-        .lastWhere((p) => p.ordinal == frame);
-    await _visit(
-      PrintViewer(lab: lab, rollId: roll.id, initialPrintId: copy.id),
-    );
   }
 
   Future<void> _discard(Roll roll, int number) async {
@@ -272,7 +316,14 @@ class _LabPanelState extends State<LabPanel> {
             ],
           ),
           const SizedBox(height: 6),
-          if (roll.state == RollState.developing && roll.quickDevelopment)
+          if (roll.state == RollState.developing && roll.openAtUtc != null)
+            Text(
+              tr(
+                'ฝากไว้ถึง ${due.day}/${due.month}/${due.year}  ${two(due.hour)}:${two(due.minute)} น.',
+                'Held until ${due.day}/${due.month}/${due.year}  ${two(due.hour)}:${two(due.minute)}',
+              ),
+            )
+          else if (roll.state == RollState.developing && roll.quickDevelopment)
             _Countdown(key: ValueKey(roll.id), due: due)
           else
             Text(text),
@@ -296,6 +347,12 @@ class _LabPanelState extends State<LabPanel> {
                 label: Text(button),
               ),
             ),
+            if (roll.visible && roll.letter.isNotEmpty)
+              TextButton.icon(
+                onPressed: busy ? null : () => _readLetter(roll),
+                icon: const Icon(Icons.mail_outline),
+                label: Text(tr('อ่านจดหมายอีกครั้ง', 'Read letter again')),
+              ),
             if (hasNegative && roll.visible) ...[
               const SizedBox(height: 12),
               const Divider(),
@@ -360,8 +417,14 @@ class _LabPanelState extends State<LabPanel> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.add_photo_alternate_outlined),
-                          Text(tr('อัดเพิ่ม', 'Reprint')),
+                          Icon(Icons.grid_view),
+                          Text(
+                            tr(
+                              'ใบรวมภาพ · อัดเพิ่ม',
+                              'Contact sheet · Reprint',
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
                         ],
                       ),
                     ),

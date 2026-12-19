@@ -11,6 +11,52 @@ import 'package:image/image.dart' as img;
 
 void main() {
   test(
+    'M6 archive imports with no envelope deadline override or album exclusion',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('legacy-backup-');
+      final lab = await LocalLab.open(Directory('${dir.path}/db'));
+      addTearDown(() async {
+        await lab.close();
+        await dir.delete(recursive: true);
+      });
+      final header = utf8.encode(
+        jsonEncode({
+          'version': 1,
+          'rolls': [
+            ['active', 'shooting', null, null, 'M6'],
+          ],
+          'albums': [
+            ['summer', 'Summer', null, null],
+          ],
+          'supplies': [
+            [1, 2, 10, 10, 0],
+          ],
+          for (final name in [
+            'assets',
+            'frames',
+            'envelopes',
+            'negatives',
+            'operations',
+            'prints',
+          ])
+            name: [],
+        }),
+      );
+      final snapshot = File('${dir.path}/old');
+      await snapshot.writeAsBytes([
+        ...(ByteData(4)..setUint32(0, header.length)).buffer.asUint8List(),
+        ...header,
+      ]);
+      final file = File('${dir.path}/old.atc');
+      await encryptArchive(snapshot, file, 'legacy archive password');
+      await lab.restoreBackup(file, 'legacy archive password');
+      expect((await lab.roll('active')).openAtUtc, isNull);
+      expect((await lab.albums()).single.title, 'Summer');
+      expect(await lab.excludedAlbums(), isEmpty);
+    },
+  );
+
+  test(
     'Inconsistent authenticated backup cannot replace the current library',
     () async {
       final dir = await Directory.systemTemp.createTemp('invalid-backup-');

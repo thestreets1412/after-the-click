@@ -103,79 +103,94 @@ void main() {
     },
   );
 
-  testWidgets('A04/A05/A09 cold reminder, offline claim and retry opening', (
-    t,
-  ) async {
-    late Directory root;
-    late LocalLab lab;
-    late String id;
-    var now = DateTime.utc(2026, 12, 1);
-    var free = 1000000;
-    await t.runAsync(() async {
-      root = await Directory.systemTemp.createTemp('m3-lab-');
-      lab = await LocalLab.open(
-        root,
-        clock: Clock(() => now),
-        availableBytes: () async => free,
-      );
-      id = (await lab.startRoll()).id;
-      await lab.capture(
-        id,
-        'shot',
-        img.encodePng(img.Image(width: 4, height: 3)),
-      );
-      await lab.submit(id);
-    });
-    const channel = MethodChannel('after_the_click/reminders');
-    final messenger =
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    final calls = <String>[];
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      calls.add(call.method);
-      if (call.method == 'initialRoll') return id;
-      if (call.method == 'sync') throw PlatformException(code: 'disabled');
-      return false;
-    });
-    addTearDown(() async {
-      messenger.setMockMethodCallHandler(channel, null);
-      await lab.close();
-      await root.delete(recursive: true);
-    });
-    Future<void> press(String text) async {
-      final f = find.text(text);
-      await waitForContent(t, f);
-      await t.ensureVisible(f);
-      await t.tap(f);
-      await t.pump();
-    }
+  for (final scheduled in [false, true]) {
+    testWidgets(
+      'A04/A05/A09 cold reminder, offline claim and retry opening (scheduled $scheduled)',
+      (t) async {
+        late Directory root;
+        late LocalLab lab;
+        late String id;
+        var now = DateTime.utc(2026, 12, 1);
+        var free = 1000000;
+        await t.runAsync(() async {
+          root = await Directory.systemTemp.createTemp('m3-lab-');
+          lab = await LocalLab.open(
+            root,
+            clock: Clock(() => now),
+            availableBytes: () async => free,
+          );
+          id = (await lab.startRoll()).id;
+          await lab.capture(
+            id,
+            'shot',
+            img.encodePng(img.Image(width: 4, height: 3)),
+          );
+          await lab.submit(
+            id,
+            openAtUtc: scheduled ? now.add(const Duration(days: 5)) : null,
+            letter: scheduled ? 'สวัสดีวันใหม่' : '',
+          );
+        });
+        const channel = MethodChannel('after_the_click/reminders');
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        final calls = <String>[];
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          calls.add(call.method);
+          if (call.method == 'initialRoll') return id;
+          if (call.method == 'sync') throw PlatformException(code: 'disabled');
+          return false;
+        });
+        addTearDown(() async {
+          messenger.setMockMethodCallHandler(channel, null);
+          await lab.close();
+          await root.delete(recursive: true);
+        });
+        Future<void> press(String text) async {
+          final f = find.text(text);
+          await waitForContent(t, f);
+          await t.ensureVisible(f);
+          await t.tap(f);
+          await t.pump();
+        }
 
-    await t.pumpWidget(CameraApp(camera: MobileCameraDevice(), lab: lab));
-    await waitForContent(t, find.textContaining('กำลังล้าง'));
-    expect(calls, isNot(contains('setEnabled')));
-    expect(find.text('รับซอง'), findsNothing);
-    expect(find.text('เปิดซอง'), findsNothing);
-    now = now.add(const Duration(hours: 48));
-    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    await t.pump();
-    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await press('รับซอง');
-    await waitForContent(t, find.text('กล่องเนกาทีฟ 1/10 ม้วน'));
-    expect(find.byType(Image), findsNothing);
-    free = 0;
-    await press('เปิดซอง');
-    await waitForContent(t, find.textContaining('กรุณาตรวจพื้นที่ว่าง'));
-    await t.runAsync(() async {
-      expect((await lab.roll(id)).state, RollState.sealed);
-      expect(await lab.negativeRolls(), {id});
-    });
-    free = 1000000;
-    await t.pump(const Duration(seconds: 5));
-    await press('เปิดซอง');
-    await waitForContent(t, find.text('พลิกด้านหลัง'));
-    await t.runAsync(() async {
-      expect((await lab.prints(id)), hasLength(1));
-      expect((await lab.roll(id)).state, RollState.opened);
-    });
-    await t.pumpWidget(const SizedBox.shrink());
-  });
+        await t.pumpWidget(CameraApp(camera: MobileCameraDevice(), lab: lab));
+        await waitForContent(
+          t,
+          find.textContaining(scheduled ? 'ฝากไว้ถึง' : 'กำลังล้าง'),
+        );
+        expect(calls, isNot(contains('setEnabled')));
+        expect(find.text('รับซอง'), findsNothing);
+        expect(find.text('เปิดซอง'), findsNothing);
+        now = now.add(Duration(days: scheduled ? 5 : 2));
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+        await t.pump();
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await press('รับซอง');
+        await waitForContent(t, find.text('กล่องเนกาทีฟ 1/10 ม้วน'));
+        expect(find.byType(Image), findsNothing);
+        expect(find.text('สวัสดีวันใหม่'), findsNothing);
+        free = 0;
+        await press('เปิดซอง');
+        await waitForContent(t, find.textContaining('กรุณาตรวจพื้นที่ว่าง'));
+        await t.runAsync(() async {
+          expect((await lab.roll(id)).state, RollState.sealed);
+          expect(await lab.negativeRolls(), {id});
+        });
+        free = 1000000;
+        await t.pump(const Duration(seconds: 5));
+        await press('เปิดซอง');
+        if (scheduled) {
+          await waitForContent(t, find.text('สวัสดีวันใหม่'));
+          await press('อ่านจบแล้ว');
+        }
+        await waitForContent(t, find.text('พลิกด้านหลัง'));
+        await t.runAsync(() async {
+          expect((await lab.prints(id)), hasLength(1));
+          expect((await lab.roll(id)).state, RollState.opened);
+        });
+        await t.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
 }

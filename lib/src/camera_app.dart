@@ -12,6 +12,7 @@ import 'film.dart';
 import 'camera_controls.dart';
 import 'postcard.dart';
 import 'domain.dart';
+import 'envelope_dialog.dart';
 import 'files.dart' show AssetCorrupt;
 import 'lab.dart';
 import 'shop.dart';
@@ -861,33 +862,25 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
     final roll = _active;
     if (roll == null || roll.count == 0 || _pending != null || _busy) return;
     _run(() async {
-      final remaining = Roll.exposures - roll.count;
-      final confirmed = await showDialog<bool>(
+      final lab = widget.storage;
+      final order = await showDialog<EnvelopeOrder>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(
-            tr('ส่งล้าง ${roll.count} รูป?', 'Develop ${roll.count} photos?'),
-          ),
-          content: Text(
-            tr(
-              '${remaining > 0 ? 'ช่องที่เหลือ $remaining ช่องจะใช้ไม่ได้อีก\n' : ''}ปิดม้วนแล้วรอ $_delay จึงจะรับซองได้',
-              '${remaining > 0 ? "You will lose $remaining unused frames.\n" : ""}Collect your envelope after $_delay.',
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(tr('ยกเลิก', 'Cancel')),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(tr('ยืนยันส่งล้าง', 'Send to lab')),
-            ),
-          ],
+        builder: (_) => EnvelopeDialog(
+          count: roll.count,
+          delay: _delay,
+          allowSchedule: lab != null,
         ),
       );
-      if (confirmed != true || !mounted) return;
-      await widget.store.submit(roll.id);
+      if (order == null || !mounted) return;
+      if (lab != null && order.openAtUtc != null) {
+        await lab.submit(
+          roll.id,
+          openAtUtc: order.openAtUtc,
+          letter: order.letter,
+        );
+      } else {
+        await widget.store.submit(roll.id);
+      }
       _wind = false;
       _requested = false;
       _tab = StudioTab.lab;

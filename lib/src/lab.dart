@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:clock/clock.dart';
+import 'package:flutter/widgets.dart' show Characters;
 import 'package:drift/drift.dart' show QueryRow, Variable;
 import 'package:path/path.dart' as path;
 import 'package:sqlite3/sqlite3.dart' show SqliteException;
@@ -244,6 +245,10 @@ final class LocalLab {
       count: row.read('exposures'),
       submittedAtUtc: stamp('submitted_us'),
       readyAtUtc: stamp('ready_us'),
+      openAtUtc: stamp('open_at_us'),
+      letter: row.read<String>('state') == 'opened'
+          ? row.read<String>('letter')
+          : '',
       quickDevelopment: quickDevelopment,
     );
   }
@@ -281,12 +286,28 @@ final class LocalLab {
     ];
   });
 
-  Future<void> submit(String id) => _run(
-    () => _db.transaction(() async {
-      final r = await _load(id);
-      if (r.submittedAtUtc == null) await _save(r.submit(_clock));
-    }),
-  );
+  Future<void> submit(String id, {DateTime? openAtUtc, String letter = ''}) =>
+      _run(
+        () => _db.transaction(() async {
+          final r = await _load(id);
+          if (r.submittedAtUtc != null) return;
+          final next = r.submit(_clock);
+          if (openAtUtc != null && !openAtUtc.isAfter(next.submittedAtUtc!)) {
+            throw ArgumentError('Choose a future date');
+          }
+          if (Characters(letter).length > 1000) {
+            throw ArgumentError('Letter too long');
+          }
+          await _save(next);
+          if (openAtUtc != null || letter.isNotEmpty) {
+            await _exec('UPDATE rolls SET open_at_us=?,letter=? WHERE id=?', [
+              openAtUtc?.microsecondsSinceEpoch,
+              letter.trim(),
+              id,
+            ]);
+          }
+        }),
+      );
 
   Future<void> claim(String id) => _run(() async {
     // Becoming ready must survive even if the negative box is full.
@@ -418,6 +439,23 @@ final class LocalLab {
     note: r.read<String>('note'),
     albumId: r.readNullable<String>('album_id'),
   );
+
+  Future<Set<String>> excludedAlbums() => _run(
+    () async => {
+      for (final row in await _rows(
+        'SELECT id FROM albums WHERE memory_excluded=1',
+      ))
+        row.read<String>('id'),
+    },
+  );
+
+  Future<void> setAlbumExcluded(String id, bool excluded) => _run(() async {
+    await _one('SELECT id FROM albums WHERE id=?', [id]);
+    await _exec('UPDATE albums SET memory_excluded=? WHERE id=?', [
+      excluded ? 1 : 0,
+      id,
+    ]);
+  });
 
   Future<List<AlbumInfo>> albums() => _run(() async {
     final rows = await _rows('''

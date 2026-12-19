@@ -58,6 +58,27 @@ class Rolls extends Table with TableInfo<Rolls, Roll> {
     $customConstraints: 'NOT NULL DEFAULT \'\'',
     defaultValue: const CustomExpression('\'\''),
   );
+  static const VerificationMeta _openAtUsMeta = const VerificationMeta(
+    'openAtUs',
+  );
+  late final GeneratedColumn<int> openAtUs = GeneratedColumn<int>(
+    'open_at_us',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _letterMeta = const VerificationMeta('letter');
+  late final GeneratedColumn<String> letter = GeneratedColumn<String>(
+    'letter',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT \'\'',
+    defaultValue: const CustomExpression('\'\''),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -65,6 +86,8 @@ class Rolls extends Table with TableInfo<Rolls, Roll> {
     submittedUs,
     readyUs,
     label,
+    openAtUs,
+    letter,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -112,6 +135,18 @@ class Rolls extends Table with TableInfo<Rolls, Roll> {
         label.isAcceptableOrUnknown(data['label']!, _labelMeta),
       );
     }
+    if (data.containsKey('open_at_us')) {
+      context.handle(
+        _openAtUsMeta,
+        openAtUs.isAcceptableOrUnknown(data['open_at_us']!, _openAtUsMeta),
+      );
+    }
+    if (data.containsKey('letter')) {
+      context.handle(
+        _letterMeta,
+        letter.isAcceptableOrUnknown(data['letter']!, _letterMeta),
+      );
+    }
     return context;
   }
 
@@ -141,6 +176,14 @@ class Rolls extends Table with TableInfo<Rolls, Roll> {
         DriftSqlType.string,
         data['${effectivePrefix}label'],
       )!,
+      openAtUs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}open_at_us'],
+      ),
+      letter: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}letter'],
+      )!,
     );
   }
 
@@ -163,12 +206,16 @@ class Roll extends DataClass implements Insertable<Roll> {
   final int? submittedUs;
   final int? readyUs;
   final String label;
+  final int? openAtUs;
+  final String letter;
   const Roll({
     required this.id,
     required this.state,
     this.submittedUs,
     this.readyUs,
     required this.label,
+    this.openAtUs,
+    required this.letter,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -182,6 +229,10 @@ class Roll extends DataClass implements Insertable<Roll> {
       map['ready_us'] = Variable<int>(readyUs);
     }
     map['label'] = Variable<String>(label);
+    if (!nullToAbsent || openAtUs != null) {
+      map['open_at_us'] = Variable<int>(openAtUs);
+    }
+    map['letter'] = Variable<String>(letter);
     return map;
   }
 
@@ -196,6 +247,10 @@ class Roll extends DataClass implements Insertable<Roll> {
           ? const Value.absent()
           : Value(readyUs),
       label: Value(label),
+      openAtUs: openAtUs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(openAtUs),
+      letter: Value(letter),
     );
   }
 
@@ -210,6 +265,8 @@ class Roll extends DataClass implements Insertable<Roll> {
       submittedUs: serializer.fromJson<int?>(json['submitted_us']),
       readyUs: serializer.fromJson<int?>(json['ready_us']),
       label: serializer.fromJson<String>(json['label']),
+      openAtUs: serializer.fromJson<int?>(json['open_at_us']),
+      letter: serializer.fromJson<String>(json['letter']),
     );
   }
   @override
@@ -221,6 +278,8 @@ class Roll extends DataClass implements Insertable<Roll> {
       'submitted_us': serializer.toJson<int?>(submittedUs),
       'ready_us': serializer.toJson<int?>(readyUs),
       'label': serializer.toJson<String>(label),
+      'open_at_us': serializer.toJson<int?>(openAtUs),
+      'letter': serializer.toJson<String>(letter),
     };
   }
 
@@ -230,12 +289,16 @@ class Roll extends DataClass implements Insertable<Roll> {
     Value<int?> submittedUs = const Value.absent(),
     Value<int?> readyUs = const Value.absent(),
     String? label,
+    Value<int?> openAtUs = const Value.absent(),
+    String? letter,
   }) => Roll(
     id: id ?? this.id,
     state: state ?? this.state,
     submittedUs: submittedUs.present ? submittedUs.value : this.submittedUs,
     readyUs: readyUs.present ? readyUs.value : this.readyUs,
     label: label ?? this.label,
+    openAtUs: openAtUs.present ? openAtUs.value : this.openAtUs,
+    letter: letter ?? this.letter,
   );
   Roll copyWithCompanion(RollsCompanion data) {
     return Roll(
@@ -246,6 +309,8 @@ class Roll extends DataClass implements Insertable<Roll> {
           : this.submittedUs,
       readyUs: data.readyUs.present ? data.readyUs.value : this.readyUs,
       label: data.label.present ? data.label.value : this.label,
+      openAtUs: data.openAtUs.present ? data.openAtUs.value : this.openAtUs,
+      letter: data.letter.present ? data.letter.value : this.letter,
     );
   }
 
@@ -256,13 +321,16 @@ class Roll extends DataClass implements Insertable<Roll> {
           ..write('state: $state, ')
           ..write('submittedUs: $submittedUs, ')
           ..write('readyUs: $readyUs, ')
-          ..write('label: $label')
+          ..write('label: $label, ')
+          ..write('openAtUs: $openAtUs, ')
+          ..write('letter: $letter')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, state, submittedUs, readyUs, label);
+  int get hashCode =>
+      Object.hash(id, state, submittedUs, readyUs, label, openAtUs, letter);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -271,7 +339,9 @@ class Roll extends DataClass implements Insertable<Roll> {
           other.state == this.state &&
           other.submittedUs == this.submittedUs &&
           other.readyUs == this.readyUs &&
-          other.label == this.label);
+          other.label == this.label &&
+          other.openAtUs == this.openAtUs &&
+          other.letter == this.letter);
 }
 
 class RollsCompanion extends UpdateCompanion<Roll> {
@@ -280,6 +350,8 @@ class RollsCompanion extends UpdateCompanion<Roll> {
   final Value<int?> submittedUs;
   final Value<int?> readyUs;
   final Value<String> label;
+  final Value<int?> openAtUs;
+  final Value<String> letter;
   final Value<int> rowid;
   const RollsCompanion({
     this.id = const Value.absent(),
@@ -287,6 +359,8 @@ class RollsCompanion extends UpdateCompanion<Roll> {
     this.submittedUs = const Value.absent(),
     this.readyUs = const Value.absent(),
     this.label = const Value.absent(),
+    this.openAtUs = const Value.absent(),
+    this.letter = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   RollsCompanion.insert({
@@ -295,6 +369,8 @@ class RollsCompanion extends UpdateCompanion<Roll> {
     this.submittedUs = const Value.absent(),
     this.readyUs = const Value.absent(),
     this.label = const Value.absent(),
+    this.openAtUs = const Value.absent(),
+    this.letter = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        state = Value(state);
@@ -304,6 +380,8 @@ class RollsCompanion extends UpdateCompanion<Roll> {
     Expression<int>? submittedUs,
     Expression<int>? readyUs,
     Expression<String>? label,
+    Expression<int>? openAtUs,
+    Expression<String>? letter,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -312,6 +390,8 @@ class RollsCompanion extends UpdateCompanion<Roll> {
       if (submittedUs != null) 'submitted_us': submittedUs,
       if (readyUs != null) 'ready_us': readyUs,
       if (label != null) 'label': label,
+      if (openAtUs != null) 'open_at_us': openAtUs,
+      if (letter != null) 'letter': letter,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -322,6 +402,8 @@ class RollsCompanion extends UpdateCompanion<Roll> {
     Value<int?>? submittedUs,
     Value<int?>? readyUs,
     Value<String>? label,
+    Value<int?>? openAtUs,
+    Value<String>? letter,
     Value<int>? rowid,
   }) {
     return RollsCompanion(
@@ -330,6 +412,8 @@ class RollsCompanion extends UpdateCompanion<Roll> {
       submittedUs: submittedUs ?? this.submittedUs,
       readyUs: readyUs ?? this.readyUs,
       label: label ?? this.label,
+      openAtUs: openAtUs ?? this.openAtUs,
+      letter: letter ?? this.letter,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -352,6 +436,12 @@ class RollsCompanion extends UpdateCompanion<Roll> {
     if (label.present) {
       map['label'] = Variable<String>(label.value);
     }
+    if (openAtUs.present) {
+      map['open_at_us'] = Variable<int>(openAtUs.value);
+    }
+    if (letter.present) {
+      map['letter'] = Variable<String>(letter.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -366,6 +456,8 @@ class RollsCompanion extends UpdateCompanion<Roll> {
           ..write('submittedUs: $submittedUs, ')
           ..write('readyUs: $readyUs, ')
           ..write('label: $label, ')
+          ..write('openAtUs: $openAtUs, ')
+          ..write('letter: $letter, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1580,8 +1672,26 @@ class Albums extends Table with TableInfo<Albums, Album> {
     requiredDuringInsert: false,
     $customConstraints: '',
   );
+  static const VerificationMeta _memoryExcludedMeta = const VerificationMeta(
+    'memoryExcluded',
+  );
+  late final GeneratedColumn<int> memoryExcluded = GeneratedColumn<int>(
+    'memory_excluded',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 0 CHECK (memory_excluded IN (0, 1))',
+    defaultValue: const CustomExpression('0'),
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, title, capacity, coverId];
+  List<GeneratedColumn> get $columns => [
+    id,
+    title,
+    capacity,
+    coverId,
+    memoryExcluded,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1619,6 +1729,15 @@ class Albums extends Table with TableInfo<Albums, Album> {
         coverId.isAcceptableOrUnknown(data['cover_id']!, _coverIdMeta),
       );
     }
+    if (data.containsKey('memory_excluded')) {
+      context.handle(
+        _memoryExcludedMeta,
+        memoryExcluded.isAcceptableOrUnknown(
+          data['memory_excluded']!,
+          _memoryExcludedMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1644,6 +1763,10 @@ class Albums extends Table with TableInfo<Albums, Album> {
         DriftSqlType.string,
         data['${effectivePrefix}cover_id'],
       ),
+      memoryExcluded: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}memory_excluded'],
+      )!,
     );
   }
 
@@ -1661,11 +1784,13 @@ class Album extends DataClass implements Insertable<Album> {
   final String title;
   final int? capacity;
   final String? coverId;
+  final int memoryExcluded;
   const Album({
     required this.id,
     required this.title,
     this.capacity,
     this.coverId,
+    required this.memoryExcluded,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1678,6 +1803,7 @@ class Album extends DataClass implements Insertable<Album> {
     if (!nullToAbsent || coverId != null) {
       map['cover_id'] = Variable<String>(coverId);
     }
+    map['memory_excluded'] = Variable<int>(memoryExcluded);
     return map;
   }
 
@@ -1691,6 +1817,7 @@ class Album extends DataClass implements Insertable<Album> {
       coverId: coverId == null && nullToAbsent
           ? const Value.absent()
           : Value(coverId),
+      memoryExcluded: Value(memoryExcluded),
     );
   }
 
@@ -1704,6 +1831,7 @@ class Album extends DataClass implements Insertable<Album> {
       title: serializer.fromJson<String>(json['title']),
       capacity: serializer.fromJson<int?>(json['capacity']),
       coverId: serializer.fromJson<String?>(json['cover_id']),
+      memoryExcluded: serializer.fromJson<int>(json['memory_excluded']),
     );
   }
   @override
@@ -1714,6 +1842,7 @@ class Album extends DataClass implements Insertable<Album> {
       'title': serializer.toJson<String>(title),
       'capacity': serializer.toJson<int?>(capacity),
       'cover_id': serializer.toJson<String?>(coverId),
+      'memory_excluded': serializer.toJson<int>(memoryExcluded),
     };
   }
 
@@ -1722,11 +1851,13 @@ class Album extends DataClass implements Insertable<Album> {
     String? title,
     Value<int?> capacity = const Value.absent(),
     Value<String?> coverId = const Value.absent(),
+    int? memoryExcluded,
   }) => Album(
     id: id ?? this.id,
     title: title ?? this.title,
     capacity: capacity.present ? capacity.value : this.capacity,
     coverId: coverId.present ? coverId.value : this.coverId,
+    memoryExcluded: memoryExcluded ?? this.memoryExcluded,
   );
   Album copyWithCompanion(AlbumsCompanion data) {
     return Album(
@@ -1734,6 +1865,9 @@ class Album extends DataClass implements Insertable<Album> {
       title: data.title.present ? data.title.value : this.title,
       capacity: data.capacity.present ? data.capacity.value : this.capacity,
       coverId: data.coverId.present ? data.coverId.value : this.coverId,
+      memoryExcluded: data.memoryExcluded.present
+          ? data.memoryExcluded.value
+          : this.memoryExcluded,
     );
   }
 
@@ -1743,13 +1877,14 @@ class Album extends DataClass implements Insertable<Album> {
           ..write('id: $id, ')
           ..write('title: $title, ')
           ..write('capacity: $capacity, ')
-          ..write('coverId: $coverId')
+          ..write('coverId: $coverId, ')
+          ..write('memoryExcluded: $memoryExcluded')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, title, capacity, coverId);
+  int get hashCode => Object.hash(id, title, capacity, coverId, memoryExcluded);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1757,7 +1892,8 @@ class Album extends DataClass implements Insertable<Album> {
           other.id == this.id &&
           other.title == this.title &&
           other.capacity == this.capacity &&
-          other.coverId == this.coverId);
+          other.coverId == this.coverId &&
+          other.memoryExcluded == this.memoryExcluded);
 }
 
 class AlbumsCompanion extends UpdateCompanion<Album> {
@@ -1765,12 +1901,14 @@ class AlbumsCompanion extends UpdateCompanion<Album> {
   final Value<String> title;
   final Value<int?> capacity;
   final Value<String?> coverId;
+  final Value<int> memoryExcluded;
   final Value<int> rowid;
   const AlbumsCompanion({
     this.id = const Value.absent(),
     this.title = const Value.absent(),
     this.capacity = const Value.absent(),
     this.coverId = const Value.absent(),
+    this.memoryExcluded = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   AlbumsCompanion.insert({
@@ -1778,6 +1916,7 @@ class AlbumsCompanion extends UpdateCompanion<Album> {
     required String title,
     this.capacity = const Value.absent(),
     this.coverId = const Value.absent(),
+    this.memoryExcluded = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        title = Value(title);
@@ -1786,6 +1925,7 @@ class AlbumsCompanion extends UpdateCompanion<Album> {
     Expression<String>? title,
     Expression<int>? capacity,
     Expression<String>? coverId,
+    Expression<int>? memoryExcluded,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1793,6 +1933,7 @@ class AlbumsCompanion extends UpdateCompanion<Album> {
       if (title != null) 'title': title,
       if (capacity != null) 'capacity': capacity,
       if (coverId != null) 'cover_id': coverId,
+      if (memoryExcluded != null) 'memory_excluded': memoryExcluded,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1802,6 +1943,7 @@ class AlbumsCompanion extends UpdateCompanion<Album> {
     Value<String>? title,
     Value<int?>? capacity,
     Value<String?>? coverId,
+    Value<int>? memoryExcluded,
     Value<int>? rowid,
   }) {
     return AlbumsCompanion(
@@ -1809,6 +1951,7 @@ class AlbumsCompanion extends UpdateCompanion<Album> {
       title: title ?? this.title,
       capacity: capacity ?? this.capacity,
       coverId: coverId ?? this.coverId,
+      memoryExcluded: memoryExcluded ?? this.memoryExcluded,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1828,6 +1971,9 @@ class AlbumsCompanion extends UpdateCompanion<Album> {
     if (coverId.present) {
       map['cover_id'] = Variable<String>(coverId.value);
     }
+    if (memoryExcluded.present) {
+      map['memory_excluded'] = Variable<int>(memoryExcluded.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1841,6 +1987,7 @@ class AlbumsCompanion extends UpdateCompanion<Album> {
           ..write('title: $title, ')
           ..write('capacity: $capacity, ')
           ..write('coverId: $coverId, ')
+          ..write('memoryExcluded: $memoryExcluded, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3952,6 +4099,8 @@ typedef $RollsCreateCompanionBuilder = RollsCompanion Function({
   Value<int?> submittedUs,
   Value<int?> readyUs,
   Value<String> label,
+  Value<int?> openAtUs,
+  Value<String> letter,
   Value<int> rowid,
 });
 typedef $RollsUpdateCompanionBuilder = RollsCompanion Function({
@@ -3960,6 +4109,8 @@ typedef $RollsUpdateCompanionBuilder = RollsCompanion Function({
   Value<int?> submittedUs,
   Value<int?> readyUs,
   Value<String> label,
+  Value<int?> openAtUs,
+  Value<String> letter,
   Value<int> rowid,
 });
 
@@ -4036,6 +4187,16 @@ class $RollsFilterComposer extends Composer<_$LabDatabase, Rolls> {
 
   ColumnFilters<String> get label => $composableBuilder(
     column: $table.label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get openAtUs => $composableBuilder(
+    column: $table.openAtUs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get letter => $composableBuilder(
+    column: $table.letter,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4122,6 +4283,16 @@ class $RollsOrderingComposer extends Composer<_$LabDatabase, Rolls> {
     column: $table.label,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get openAtUs => $composableBuilder(
+    column: $table.openAtUs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get letter => $composableBuilder(
+    column: $table.letter,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $RollsAnnotationComposer extends Composer<_$LabDatabase, Rolls> {
@@ -4148,6 +4319,12 @@ class $RollsAnnotationComposer extends Composer<_$LabDatabase, Rolls> {
 
   GeneratedColumn<String> get label =>
       $composableBuilder(column: $table.label, builder: (column) => column);
+
+  GeneratedColumn<int> get openAtUs =>
+      $composableBuilder(column: $table.openAtUs, builder: (column) => column);
+
+  GeneratedColumn<String> get letter =>
+      $composableBuilder(column: $table.letter, builder: (column) => column);
 
   Expression<T> framesRefs<T extends Object>(
     Expression<T> Function($FramesAnnotationComposer a) f,
@@ -4233,6 +4410,8 @@ class $RollsTableManager
                 Value<int?> submittedUs = const Value.absent(),
                 Value<int?> readyUs = const Value.absent(),
                 Value<String> label = const Value.absent(),
+                Value<int?> openAtUs = const Value.absent(),
+                Value<String> letter = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RollsCompanion(
                 id: id,
@@ -4240,6 +4419,8 @@ class $RollsTableManager
                 submittedUs: submittedUs,
                 readyUs: readyUs,
                 label: label,
+                openAtUs: openAtUs,
+                letter: letter,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -4249,6 +4430,8 @@ class $RollsTableManager
                 Value<int?> submittedUs = const Value.absent(),
                 Value<int?> readyUs = const Value.absent(),
                 Value<String> label = const Value.absent(),
+                Value<int?> openAtUs = const Value.absent(),
+                Value<String> letter = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RollsCompanion.insert(
                 id: id,
@@ -4256,6 +4439,8 @@ class $RollsTableManager
                 submittedUs: submittedUs,
                 readyUs: readyUs,
                 label: label,
+                openAtUs: openAtUs,
+                letter: letter,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -5672,6 +5857,7 @@ typedef $AlbumsCreateCompanionBuilder = AlbumsCompanion Function({
   required String title,
   Value<int?> capacity,
   Value<String?> coverId,
+  Value<int> memoryExcluded,
   Value<int> rowid,
 });
 typedef $AlbumsUpdateCompanionBuilder = AlbumsCompanion Function({
@@ -5679,6 +5865,7 @@ typedef $AlbumsUpdateCompanionBuilder = AlbumsCompanion Function({
   Value<String> title,
   Value<int?> capacity,
   Value<String?> coverId,
+  Value<int> memoryExcluded,
   Value<int> rowid,
 });
 
@@ -5731,6 +5918,11 @@ class $AlbumsFilterComposer extends Composer<_$LabDatabase, Albums> {
 
   ColumnFilters<String> get coverId => $composableBuilder(
     column: $table.coverId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get memoryExcluded => $composableBuilder(
+    column: $table.memoryExcluded,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5787,6 +5979,11 @@ class $AlbumsOrderingComposer extends Composer<_$LabDatabase, Albums> {
     column: $table.coverId,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get memoryExcluded => $composableBuilder(
+    column: $table.memoryExcluded,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $AlbumsAnnotationComposer extends Composer<_$LabDatabase, Albums> {
@@ -5808,6 +6005,11 @@ class $AlbumsAnnotationComposer extends Composer<_$LabDatabase, Albums> {
 
   GeneratedColumn<String> get coverId =>
       $composableBuilder(column: $table.coverId, builder: (column) => column);
+
+  GeneratedColumn<int> get memoryExcluded => $composableBuilder(
+    column: $table.memoryExcluded,
+    builder: (column) => column,
+  );
 
   Expression<T> printsRefs<T extends Object>(
     Expression<T> Function($PrintsAnnotationComposer a) f,
@@ -5867,12 +6069,14 @@ class $AlbumsTableManager
                 Value<String> title = const Value.absent(),
                 Value<int?> capacity = const Value.absent(),
                 Value<String?> coverId = const Value.absent(),
+                Value<int> memoryExcluded = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AlbumsCompanion(
                 id: id,
                 title: title,
                 capacity: capacity,
                 coverId: coverId,
+                memoryExcluded: memoryExcluded,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -5881,12 +6085,14 @@ class $AlbumsTableManager
                 required String title,
                 Value<int?> capacity = const Value.absent(),
                 Value<String?> coverId = const Value.absent(),
+                Value<int> memoryExcluded = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AlbumsCompanion.insert(
                 id: id,
                 title: title,
                 capacity: capacity,
                 coverId: coverId,
+                memoryExcluded: memoryExcluded,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

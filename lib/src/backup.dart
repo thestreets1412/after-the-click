@@ -1,13 +1,13 @@
 part of 'lab.dart';
 
-// Stable column order for archive version 1, independent of SQLite migrations.
+// Stable column order for archive version 2, independent of SQLite migrations.
 // Pairing secrets and device-local delivery receipts never leave this device.
 const _columns = {
-  'rolls': 'id,state,submitted_us,ready_us,label',
+  'rolls': 'id,state,submitted_us,ready_us,label,open_at_us,letter',
   'frames': 'id,roll_id,ordinal,source_id',
   'envelopes': 'roll_id,claimed_us,opened_us',
   'negatives': 'roll_id,slot',
-  'albums': 'id,title,capacity,cover_id',
+  'albums': 'id,title,capacity,cover_id,memory_excluded',
   'operations': 'id,kind,target,phase,manifest',
   'prints':
       'id,frame_id,render_id,envelope_id,album_id,note,design,origin,op_id',
@@ -58,7 +58,7 @@ extension LibraryBackup on LocalLab {
 
   Future<void> createBackup(File destination, String password) =>
       _withSnapshot((snapshot) async {
-        final metadata = <String, Object>{'version': 1};
+        final metadata = <String, Object>{'version': 2};
         for (final table in _columns.entries) {
           final rows = await _rows(
             'SELECT ${table.value} FROM ${table.key} ORDER BY rowid',
@@ -113,7 +113,15 @@ extension LibraryBackup on LocalLab {
       final data = jsonDecode(
         utf8.decode(await input.read(length)),
       ) as Map<String, dynamic>;
-      if (data['version'] != 1) {
+      // Older readers must reject v2 rather than drop a future pickup date.
+      if (data['version'] == 1) {
+        for (final row in data['rolls'] as List) {
+          (row as List).addAll([null, '']);
+        }
+        for (final row in data['albums'] as List) {
+          (row as List).add(0);
+        }
+      } else if (data['version'] != 2) {
         throw const FormatException('Unsupported backup');
       }
       List<List<dynamic>> rows(String table) =>

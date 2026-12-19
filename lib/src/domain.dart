@@ -11,10 +11,17 @@ final class Roll {
     required this.count,
     this.quickDevelopment = false,
     this.label = '',
+    DateTime? openAtUtc,
+    this.letter = '',
     DateTime? submittedAtUtc,
     DateTime? readyAtUtc,
-  }) : submittedAtUtc = submittedAtUtc?.toUtc(),
+  }) : openAtUtc = openAtUtc?.toUtc(),
+       submittedAtUtc = submittedAtUtc?.toUtc(),
        storedDeadline = readyAtUtc?.toUtc() {
+    if (openAtUtc != null &&
+        (submittedAtUtc == null || !openAtUtc.isAfter(submittedAtUtc))) {
+      throw StateError('Invalid envelope date');
+    }
     final validCount = switch (state) {
       RollState.shooting => count >= 0 && count < exposures,
       RollState.full => count == exposures,
@@ -40,12 +47,21 @@ final class Roll {
   final RollState state;
   final int count;
   final DateTime? submittedAtUtc;
+  final DateTime? openAtUtc;
+  final String letter;
   // SQLite keeps the original 48-hour timestamp across build switches.
   final DateTime? storedDeadline;
   final bool quickDevelopment;
   static const quickTime = Duration(minutes: 2);
-  DateTime? get readyAtUtc =>
-      quickDevelopment ? submittedAtUtc?.add(quickTime) : storedDeadline;
+  DateTime? get readyAtUtc {
+    final developed = quickDevelopment
+        ? submittedAtUtc?.add(quickTime)
+        : storedDeadline;
+    final requested = openAtUtc;
+    return requested != null && requested.isAfter(developed!)
+        ? requested
+        : developed;
+  }
 
   bool get visible => state == RollState.opened;
 
@@ -105,6 +121,8 @@ final class Roll {
     count: count,
     submittedAtUtc: submittedAtUtc,
     readyAtUtc: storedDeadline,
+    openAtUtc: openAtUtc,
+    letter: letter,
     quickDevelopment: quickDevelopment,
     label: label,
   );

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'export_print.dart';
 import 'lab.dart';
+import 'memories.dart';
 import 'negative_strip.dart' show editName;
 import 'language.dart';
 import 'print_viewer.dart';
@@ -214,6 +215,22 @@ class _AlbumsPageState extends State<AlbumsPage> {
                           icon: const Icon(Icons.add),
                           label: Text(tr('สร้างอัลบั้ม', 'Create album')),
                         ),
+                        if (items.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.history),
+                            label: Text(tr('ย้อนดูความทรงจำ', 'Memories')),
+                            onPressed: () async {
+                              await Navigator.push<void>(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => MemoriesPage(lab: widget.lab),
+                                ),
+                              );
+                              if (mounted) _refresh();
+                            },
+                          ),
+                        ],
                         const SizedBox(height: 24),
                         if (items.isEmpty)
                           Text(
