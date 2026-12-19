@@ -17,6 +17,10 @@ class StudioPreferences {
   final File _file;
   final _writes = Lock();
   bool showWelcome;
+  bool cameraSound = true;
+  bool vibration = true;
+  bool grid = false;
+  String stamp = 'off';
 
   static Future<StudioPreferences> load(Directory root) async {
     final file = File(path.join(root.path, 'studio.settings'));
@@ -24,8 +28,16 @@ class StudioPreferences {
     language.value = saved.firstOrNull == 'en' ? 'en' : 'th';
     final fresh = saved.isEmpty
         ? !await File(path.join(root.path, 'lab.sqlite')).exists()
-        : saved.last == 'welcome';
+        : saved.length > 1 && saved[1] == 'welcome';
     final preferences = StudioPreferences._(file, fresh);
+    preferences.cameraSound = !saved.contains('silent');
+    preferences.vibration = !saved.contains('no-haptics');
+    preferences.grid = saved.contains('grid');
+    preferences.stamp = saved.contains('be')
+        ? 'be'
+        : saved.contains('ce')
+        ? 'ce'
+        : 'off';
     if (saved.isEmpty && fresh) {
       await root.create(recursive: true);
       await preferences.save();
@@ -36,7 +48,14 @@ class StudioPreferences {
   Future<void> save() => _writes.synchronized(() async {
     final temporary = File('${_file.path}.tmp');
     await temporary.writeAsString(
-      '${language.value}\n${showWelcome ? "welcome" : "camera"}',
+      [
+        language.value,
+        showWelcome ? 'welcome' : 'camera',
+        if (!cameraSound) 'silent',
+        if (!vibration) 'no-haptics',
+        if (grid) 'grid',
+        if (stamp != 'off') stamp,
+      ].join('\n'),
       flush: true,
     );
     await temporary.rename(_file.path);

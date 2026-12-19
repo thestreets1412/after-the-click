@@ -3,6 +3,7 @@ import 'dart:io';
 import 'film.dart';
 
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
@@ -102,6 +103,8 @@ class AssetFiles {
     if (look.film == Film.nightlife || look.film == Film.sunset) {
       _lightBloom(clean, look.film == Film.sunset);
     }
+    final stamp = look.stampText;
+    if (stamp != null) _dateStamp(clean, stamp);
     return img.encodePng(clean);
   }
 
@@ -202,6 +205,60 @@ class AssetFiles {
     await discardStage(id);
     final file = await _file(id, staged: false);
     if (await file.exists()) await file.delete();
+  }
+}
+
+/// Expose a seven-segment date onto the oriented frame. Work only in the
+/// bottom-right strip, with a soft red halo and a brighter orange core.
+void _dateStamp(img.Image image, String text) {
+  // Clockwise from top, with the centre bar last.
+  const masks = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f];
+  const bars = [
+    (0.7, 0.0, 3.3, 0.0),
+    (4.0, 0.7, 4.0, 3.3),
+    (4.0, 4.7, 4.0, 7.3),
+    (0.7, 8.0, 3.3, 8.0),
+    (0.0, 4.7, 0.0, 7.3),
+    (0.0, 0.7, 0.0, 3.3),
+    (0.7, 4.0, 3.3, 4.0),
+  ];
+  final edge = math.min(image.width, image.height);
+  if (edge < 16 || image.width < 48) return;
+  final scale = math.max(1.0, edge / 175);
+  final top = image.height - 15 * scale;
+  var left = image.width - 45 * scale;
+  for (final ch in text.codeUnits) {
+    if (ch == 32) {
+      left += 2 * scale;
+      continue;
+    }
+    final mask = masks[ch - 48];
+    for (var y = (top - 1.5 * scale).floor(); y < top + 9.5 * scale; y++) {
+      final dy = (y - top) / scale;
+      for (var x = (left - scale).floor(); x < left + 5 * scale; x++) {
+        final dx = (x - left) / scale;
+        var distanceSquared = 4.0;
+        for (var i = 0; i < bars.length; i++) {
+          if (mask & (1 << i) == 0) continue;
+          final (x0, y0, x1, y1) = bars[i];
+          final a = dx - dx.clamp(x0, x1);
+          final b = dy - dy.clamp(y0, y1);
+          distanceSquared = math.min(distanceSquared, a * a + b * b);
+        }
+        if (distanceSquared >= 2.25) continue;
+        final distance = math.sqrt(distanceSquared);
+        final core = (0.5 + (0.46 - distance) * scale).clamp(0.0, 1.0);
+        final halo = 0.48 * math.exp(-1.6 * distanceSquared);
+        final pixel = image.getPixel(x, y);
+        final opacity = halo + core * (1 - halo);
+        pixel
+          ..r = (pixel.r * (1 - opacity) + 255 * opacity).round()
+          ..g = (pixel.g * (1 - opacity) + 38 * halo * (1 - core) + 143 * core)
+              .round()
+          ..b = (pixel.b * (1 - opacity) + 41 * core).round();
+      }
+    }
+    left += 6 * scale;
   }
 }
 

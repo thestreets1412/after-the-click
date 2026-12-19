@@ -1,5 +1,6 @@
 import Flutter
 import AVFoundation
+import AVKit
 import UIKit
 import UserNotifications
 
@@ -7,6 +8,61 @@ import UserNotifications
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private let reminders = LabReminders()
   private let files = FileManager.default
+  private var captureInteraction: UIInteraction?
+  private var shutter: FlutterMethodChannel?
+  private var clips: [String: AVAudioPlayer] = [:]
+
+  private func armShutter(_ enabled: Bool) {
+    if let previous = captureInteraction {
+      previous.view?.removeInteraction(previous)
+      captureInteraction = nil
+    }
+    guard enabled, #available(iOS 17.2, *),
+          let scene = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene })
+            .first(where: { $0.activationState == .foregroundActive }),
+          let view = scene.keyWindow?.rootViewController?.view else { return }
+    let interaction = AVCaptureEventInteraction { [weak self, weak view] event in
+      guard event.phase == .ended, view?.window?.isKeyWindow == true,
+            view?.window?.windowScene?.activationState == .foregroundActive else { return }
+      self?.shutter?.invokeMethod("press", arguments: nil)
+    }
+    view.addInteraction(interaction)
+    captureInteraction = interaction
+  }
+
+  private func connectShutter(_ messenger: FlutterBinaryMessenger) {
+    armShutter(false)
+    let bridge = FlutterMethodChannel(name: "after_the_click/shutter", binaryMessenger: messenger)
+    shutter = bridge
+    bridge.setMethodCallHandler { [weak self] call, reply in
+      guard let self else { return reply(FlutterMethodNotImplemented) }
+      switch call.method {
+      case "arm":
+        self.armShutter(call.arguments as? Bool == true)
+      case "feedback":
+        guard UIApplication.shared.applicationState == .active,
+              let args = call.arguments as? [String: Bool] else { return reply(nil) }
+        let wind = args["wind"] == true
+        if args["vibration"] == true {
+          UIImpactFeedbackGenerator(style: wind ? .light : .medium).impactOccurred()
+        }
+        if args["sound"] == true {
+          let name = wind ? "wind" : "shutter"
+          if self.clips[name] == nil {
+            let key = FlutterDartProject.lookupKey(forAsset: "assets/sounds/\(name).wav")
+            if let url = Bundle.main.url(forResource: key, withExtension: nil) {
+              self.clips[name] = try? AVAudioPlayer(contentsOf: url)
+            }
+          }
+          self.clips[name]?.currentTime = 0
+          self.clips[name]?.play()
+        }
+      default: return reply(FlutterMethodNotImplemented)
+      }
+      reply(nil)
+    }
+  }
 
   func handleReminder(_ response: UNNotificationResponse) {
     reminders.handle(response)
@@ -24,11 +80,16 @@ import UserNotifications
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     let messenger = engineBridge.applicationRegistrar.messenger()
     reminders.connect(messenger)
+    connectShutter(messenger)
     let host = FlutterMethodChannel(name: "after_the_click/host", binaryMessenger: messenger)
     host.setMethodCallHandler { [weak self] call, reply in
       guard let self else { return reply(FlutterMethodNotImplemented) }
       do {
         switch call.method {
+        case "hasFlash":
+          guard let args = call.arguments as? [String: Any], let id = args["id"] as? String
+          else { return reply(false) }
+          reply(AVCaptureDevice(uniqueID: id)?.hasFlash == true)
         case "focusLens":
           guard let args = call.arguments as? [String: Any],
                 let id = args["id"] as? String,

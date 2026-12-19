@@ -106,6 +106,7 @@ class ReleaseButton extends StatelessWidget {
         shape: const CircleBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
+          enableFeedback: false,
           onTap: action,
           child: Center(
             child: action == null
@@ -134,13 +135,31 @@ class ReleaseButton extends StatelessWidget {
 }
 
 class FinderMarks extends CustomPainter {
-  const FinderMarks();
+  const FinderMarks({this.grid = false});
+  final bool grid;
   @override
   void paint(Canvas c, Size s) {
     final pen = Paint()
       ..color = const Color(0xbdffffff)
       ..strokeWidth = 1.4
       ..style = PaintingStyle.stroke;
+    if (grid) {
+      final line = Paint()
+        ..color = const Color(0x88ffffff)
+        ..strokeWidth = 1;
+      for (final value in [1 / 3, 2 / 3]) {
+        c.drawLine(
+          Offset(s.width * value, 0),
+          Offset(s.width * value, s.height),
+          line,
+        );
+        c.drawLine(
+          Offset(0, s.height * value),
+          Offset(s.width, s.height * value),
+          line,
+        );
+      }
+    }
     for (final x in [-1, 1]) {
       for (final y in [-1, 1]) {
         final p =
@@ -159,7 +178,7 @@ class FinderMarks extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(FinderMarks oldDelegate) => false;
+  bool shouldRepaint(FinderMarks oldDelegate) => grid != oldDelegate.grid;
 }
 
 Future<Film?> pickFilm(BuildContext context, Film current) =>

@@ -1,7 +1,7 @@
 name: after_the_click
 description: Offline film camera, lab and albums for After the Click.
 publish_to: none
-version: 0.6.0+9
+version: 0.7.0+10
 environment:
   sdk: ^3.14.0
   flutter: '>=3.50.0'
@@ -34,6 +34,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/brand/mark.png
+    - assets/sounds/
     - assets/fonts/Mali/OFL.txt
     - assets/fonts/Itim/OFL.txt
     - assets/fonts/Sriracha/OFL.txt

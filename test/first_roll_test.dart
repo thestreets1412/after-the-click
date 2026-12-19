@@ -8,6 +8,36 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  test(
+    'M7 remembers camera options alongside existing language and tour',
+    () async {
+      final root = await Directory.systemTemp.createTemp('camera-options-');
+      addTearDown(() async {
+        language.value = 'th';
+        await root.delete(recursive: true);
+      });
+      await File('${root.path}/studio.settings').writeAsString('en\ncamera');
+      final prefs = await StudioPreferences.load(root);
+      expect(prefs.stamp, 'off');
+      expect(prefs.cameraSound, isTrue);
+      expect(prefs.vibration, isTrue);
+      expect(prefs.grid, isFalse);
+      prefs
+        ..stamp = 'be'
+        ..cameraSound = false
+        ..vibration = false
+        ..grid = true;
+      await prefs.save();
+      final saved = await StudioPreferences.load(root);
+      expect(language.value, 'en');
+      expect(saved.showWelcome, isFalse);
+      expect(saved.stamp, 'be');
+      expect(saved.cameraSound, isFalse);
+      expect(saved.vibration, isFalse);
+      expect(saved.grid, isTrue);
+    },
+  );
+
   testWidgets(
     'Sample envelope, language and first launch are independent of real rolls',
     (t) async {
@@ -69,7 +99,12 @@ void main() {
           () => Future<void>.delayed(const Duration(milliseconds: 20)),
         );
         await t.pump(const Duration(milliseconds: 30));
-        if (settings.readAsStringSync() == 'en\ncamera') break;
+        try {
+          if (settings.readAsStringSync() == 'en\ncamera') break;
+        } on PathAccessException catch (e) {
+          // Windows can briefly lock the target during the atomic rename.
+          if (!Platform.isWindows || e.osError?.errorCode != 32) rethrow;
+        }
       }
       expect(settings.readAsStringSync(), 'en\ncamera');
       await t.runAsync(() async {

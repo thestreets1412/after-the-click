@@ -1,15 +1,36 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:after_the_click/src/camera_app.dart';
 import 'package:after_the_click/src/camera_device.dart';
 import 'package:after_the_click/src/domain.dart';
 import 'package:after_the_click/src/lab.dart';
 import 'package:clock/clock.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-class _Device implements CameraDevice, FocusDevice {
+class _Device implements CameraDevice, FocusDevice, LensControls {
+  @override
+  bool frontFacing = false;
+  @override
+  bool canSwitch = true;
+  @override
+  bool get flashAvailable => !frontFacing;
+  @override
+  String flashMode = 'off';
+
+  @override
+  Future<void> switchLens() async {
+    frontFacing = !frontFacing;
+    flashMode = 'off';
+  }
+
+  @override
+  Future<void> setFlash(String mode) async {
+    if (!flashAvailable) throw StateError('Flash unavailable');
+    flashMode = mode;
+  }
+
   @override
   bool manualFocus = false;
   Offset? spot;
@@ -124,6 +145,106 @@ void main() {
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await t.pumpAndSettle();
   }
+
+  testWidgets('M7 volume shutter ignores repeats and open menus', (t) async {
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await launch(t);
+    await tap(t, 'เริ่มม้วนใหม่');
+    Future<void> press() async {
+      await t.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'after_the_click/shutter',
+        const StandardMethodCodec().encodeMethodCall(const MethodCall('press')),
+        (_) {},
+      );
+      await t.pump();
+    }
+
+    await t.tap(find.byTooltip('ตั้งเวลา'));
+    await t.pumpAndSettle();
+    await press();
+    expect(camera.shots, 0);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    await press();
+    await press();
+    expect(camera.shots, 1);
+    camera.gate.complete(Uint8List(1));
+    await t.pumpAndSettle();
+    await press();
+    expect(camera.shots, 1);
+    expect(rolls.single.count, 1);
+  });
+
+  Future<void> startTimer(WidgetTester t) async {
+    await launch(t);
+    await tap(t, 'เริ่มม้วนใหม่');
+    await t.tap(find.byTooltip('ตั้งเวลา'));
+    await t.pumpAndSettle();
+    await tap(t, '3 วินาที');
+    await t.tap(shutter);
+    await t.pump(const Duration(seconds: 1));
+    expect(camera.shots, 0);
+  }
+
+  testWidgets('M7 cancelling the self-timer leaves the roll untouched', (
+    t,
+  ) async {
+    await startTimer(t);
+    await t.tap(find.byTooltip('ยกเลิกตั้งเวลา'));
+    await t.pump(const Duration(seconds: 4));
+    expect(camera.shots, 0);
+    expect(rolls.single.count, 0);
+    expect(shutter, findsOneWidget);
+  });
+
+  testWidgets('M7 leaving the foreground cancels the countdown', (t) async {
+    await startTimer(t);
+    await background(t);
+    await t.pump(const Duration(seconds: 4));
+    expect(camera.shots, 0);
+    expect(rolls.single.count, 0);
+    expect(shutter, findsOneWidget);
+  });
+
+  testWidgets('M7 rotating during countdown captures only one frame', (
+    t,
+  ) async {
+    await startTimer(t);
+    t.view.physicalSize = const Size(844, 390);
+    await t.pump();
+    await t.pump(const Duration(seconds: 2));
+    expect(camera.shots, 1);
+    t.view.physicalSize = const Size(390, 844);
+    await t.pump();
+    camera.gate.complete(Uint8List(1));
+    await t.pumpAndSettle();
+    await t.pump(const Duration(seconds: 4));
+    expect(camera.shots, 1);
+    expect(tokens, hasLength(1));
+    expect(rolls.single.count, 1);
+  });
+
+  testWidgets('M7 camera switch hides unsupported flash and preserves film', (
+    t,
+  ) async {
+    await launch(t);
+    await tap(t, 'เริ่มม้วนใหม่');
+    await t.tap(find.byTooltip('แฟลช'));
+    await t.pumpAndSettle();
+    await tap(t, 'อัตโนมัติ');
+    expect(camera.flashMode, 'auto');
+    await t.tap(find.byTooltip('ใช้กล้องหน้า'));
+    await t.pumpAndSettle();
+    expect(camera.frontFacing, isTrue);
+    expect(find.byTooltip('แฟลช'), findsNothing);
+    expect(shutter.hitTestable(), findsOneWidget);
+    await t.tap(find.byTooltip('ใช้กล้องหลัง'));
+    await t.pumpAndSettle();
+    expect(camera.frontFacing, isFalse);
+    expect(find.byTooltip('แฟลช'), findsOneWidget);
+    expect(camera.shots, 0);
+    expect(rolls.single.count, 0);
+  });
 
   testWidgets('A01 warning, denial, lab, settings and resume', (t) async {
     camera.denied = true;

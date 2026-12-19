@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'camera_device.dart';
+import 'shooting_controls.dart';
+import 'shutter_hardware.dart';
 import 'film.dart';
 import 'camera_controls.dart';
 import 'postcard.dart';
@@ -173,6 +175,32 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
                 tr('ตั้งค่าและคู่มือ', 'Settings & guide'),
                 style: Theme.of(context).textTheme.titleLarge,
               ),
+              for (final sound in [true, false])
+                StatefulBuilder(
+                  builder: (_, refresh) => SwitchListTile(
+                    title: Text(
+                      sound
+                          ? tr(
+                              'เสียงชัตเตอร์และขึ้นฟิล์ม',
+                              'Shutter and film sounds',
+                            )
+                          : tr('แรงสั่นกล้อง', 'Camera vibration'),
+                    ),
+                    value: sound
+                        ? widget.preferences!.cameraSound
+                        : widget.preferences!.vibration,
+                    onChanged: (v) {
+                      refresh(() {
+                        if (sound) {
+                          widget.preferences!.cameraSound = v;
+                        } else {
+                          widget.preferences!.vibration = v;
+                        }
+                      });
+                      unawaited(_savePreferences());
+                    },
+                  ),
+                ),
               ListTile(
                 leading: const Icon(Icons.language),
                 title: Text(tr('ภาษา', 'Language')),
@@ -423,6 +451,7 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _hardware.dispose();
     _reminders?.dispose();
     _timer?.cancel();
     _deadline?.cancel();
@@ -451,7 +480,7 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
       widget.camera is FocusDevice ? widget.camera as FocusDevice : null;
 
   Future<void> _focusOn({Offset? spot, double? distance}) async {
-    if (_busy || _focus == null || _lens != _Lens.live) return;
+    if (_busy || _counting || _focus == null || _lens != _Lens.live) return;
     if (_focusing) {
       if (distance != null) _queuedDistance = distance;
       return;
@@ -498,6 +527,8 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
   }
 
   void _stop() {
+    _cancelTimer();
+    _hardware.arm(false);
     _spot = null;
     _distance = null;
     _queuedDistance = null;
@@ -616,6 +647,137 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
     }
   }
 
+  late final ShutterHardware _hardware = ShutterHardware(_hardwarePress);
+  late bool _grid = widget.preferences?.grid ?? false;
+  late String _stamp = widget.preferences?.stamp ?? 'off';
+  int _seconds = 0;
+  int _remaining = 0;
+  Timer? _countdown;
+  bool get _counting => _countdown != null;
+  bool get _adjustable => !_busy && !_counting && !_focusing;
+  LensControls? get _lenses =>
+      widget.camera is LensControls ? widget.camera as LensControls : null;
+
+  void _feedback({required bool wind}) => _hardware.feedback(
+    sound: widget.preferences?.cameraSound ?? true,
+    vibration: widget.preferences?.vibration ?? true,
+    wind: wind,
+  );
+
+  void _cancelTimer() {
+    _countdown?.cancel();
+    _countdown = null;
+    _remaining = 0;
+  }
+
+  void _hardwarePress() {
+    if (!mounted ||
+        !_foreground ||
+        _lens != _Lens.live ||
+        ModalRoute.of(context)?.isCurrent != true ||
+        _wind ||
+        !_adjustable) {
+      return;
+    }
+    _release();
+  }
+
+  void _release() {
+    if (!_adjustable || !_foreground || _lens != _Lens.live || _wind) return;
+    if (_seconds == 0) {
+      _shoot();
+      return;
+    }
+    setState(() {
+      _remaining = _seconds;
+      _countdown = Timer.periodic(const Duration(seconds: 1), (timer) {
+        if (!mounted) return;
+        if (timer.tick < _seconds) {
+          setState(() => _remaining = _seconds - timer.tick);
+          return;
+        }
+        setState(_cancelTimer);
+        if (_foreground &&
+            _onCamera &&
+            ModalRoute.of(context)?.isCurrent == true) {
+          _shoot();
+        }
+      });
+    });
+  }
+
+  Future<void> _changeLens({String? flash}) async {
+    final lens = _lenses;
+    if (lens == null || !_adjustable || _lens != _Lens.live) return;
+    final generation = _generation;
+    await _run(() async {
+      try {
+        if (flash == null) {
+          _spot = null;
+          _distance = null;
+          _queuedDistance = null;
+          await lens.switchLens();
+        } else {
+          await lens.setFlash(flash);
+        }
+      } catch (_) {
+        if (!mounted || _generation != generation) return;
+        if (flash == null && !lens.canSwitch) {
+          _stop();
+          _requested = false;
+          _lens = _Lens.failed;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              flash == null
+                  ? tr(
+                      'สลับกล้องไม่ได้ ลองอีกครั้ง',
+                      'Could not switch cameras. Try again.',
+                    )
+                  : tr(
+                      'กล้องนี้ใช้แฟลชโหมดนี้ไม่ได้',
+                      'Flash mode unavailable on this camera.',
+                    ),
+            ),
+          ),
+        );
+      }
+    });
+  }
+
+  Widget _tools() {
+    final lens = _lenses;
+    return ShootingControls(
+      seconds: _seconds,
+      grid: _grid,
+      stamp: _stamp,
+      flash: lens != null && lens.flashAvailable ? lens.flashMode : null,
+      front: lens != null && lens.canSwitch ? lens.frontFacing : null,
+      enabled: _adjustable,
+      onTimer: (v) => setState(() => _seconds = v),
+      onFlash: (v) => _changeLens(flash: v),
+      onSwitch: () => _changeLens(),
+      onGrid: () {
+        setState(() => _grid = !_grid);
+        widget.preferences?.grid = _grid;
+        if (widget.preferences != null) unawaited(_savePreferences());
+      },
+      onStamp: (v) {
+        setState(() => _stamp = v);
+        widget.preferences?.stamp = v;
+        if (widget.preferences != null) unawaited(_savePreferences());
+      },
+    );
+  }
+
+  FilmLook get _look => FilmLook.capture(
+    _film,
+    _light,
+    stamp: _stamp == 'off' ? null : DateTime.now(),
+    buddhist: _stamp == 'be',
+  );
+
   void _shoot() {
     final roll = _active;
     if (_busy ||
@@ -626,6 +788,7 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
     }
     _run(() async {
       final Uint8List bytes;
+      final look = _look;
       try {
         await widget.storage?.checkCaptureSpace();
       } on FileSystemException {
@@ -661,7 +824,7 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
           (_) => random.nextInt(1 << 32).toRadixString(16).padLeft(8, '0'),
         ).join(),
         bytes: bytes,
-        look: FilmLook(_film, _light),
+        look: look,
       );
       await _save();
     });
@@ -691,7 +854,7 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
     }
     _pending = null;
     _wind = true;
-    unawaited(HapticFeedback.mediumImpact());
+    if (mounted && _foreground) _feedback(wind: false);
   }
 
   void _submit() {
@@ -732,26 +895,39 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => _tour
-      ? WelcomePage(
-          english: isEnglish,
-          onLanguage: _language,
-          onDone: _finishTour,
-        )
-      : PopScope(
-          canPop: _onCamera,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _select(StudioTab.camera);
-          },
-          child: Scaffold(
-            bottomNavigationBar: StudioBar(
-              tab: _tab,
-              hasLibrary: widget.storage != null,
-              onSelect: _canNavigate ? _select : null,
+  Widget build(BuildContext context) {
+    _hardware.arm(
+      _foreground &&
+          !_tour &&
+          _onCamera &&
+          _lens == _Lens.live &&
+          ModalRoute.isCurrentOf(context) == true,
+    );
+    return _tour
+        ? WelcomePage(
+            english: isEnglish,
+            onLanguage: _language,
+            onDone: _finishTour,
+          )
+        : PopScope(
+            canPop: _onCamera && !_counting,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop && _counting) {
+                setState(_cancelTimer);
+                return;
+              }
+              if (!didPop) _select(StudioTab.camera);
+            },
+            child: Scaffold(
+              bottomNavigationBar: StudioBar(
+                tab: _tab,
+                hasLibrary: widget.storage != null,
+                onSelect: _canNavigate ? _select : null,
+              ),
+              body: _page(),
             ),
-            body: _page(),
-          ),
-        );
+          );
+  }
 
   Widget _page() {
     final lab = widget.storage;
@@ -788,7 +964,14 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
         body: SafeArea(
           child: Row(
             children: [
-              Expanded(child: _viewfinder()),
+              Expanded(
+                child: Column(
+                  children: [
+                    _tools(),
+                    Expanded(child: _viewfinder()),
+                  ],
+                ),
+              ),
               SizedBox(
                 width: 164,
                 child: SingleChildScrollView(
@@ -854,7 +1037,9 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
                         key: const ValueKey('studio-settings'),
                         tooltip: tr('ตั้งค่าและคู่มือ', 'Settings & guide'),
                         icon: const Icon(Icons.settings_outlined),
-                        onPressed: _canNavigate ? _settingsSheet : null,
+                        onPressed: _canNavigate && !_counting
+                            ? _settingsSheet
+                            : null,
                       ),
                   ],
                 ),
@@ -934,6 +1119,14 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
                     alignment: Alignment.center,
                     children: [
                       widget.camera.preview(),
+                      if (_grid)
+                        const Positioned.fill(
+                          child: IgnorePointer(
+                            child: CustomPaint(
+                              painter: FinderMarks(grid: true),
+                            ),
+                          ),
+                        ),
                       if (_spot != null)
                         Positioned.fill(
                           child: IgnorePointer(
@@ -945,20 +1138,52 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
                 ),
               ),
             ),
-            const Positioned.fill(
-              child: IgnorePointer(child: CustomPaint(painter: FinderMarks())),
-            ),
+            if (!_grid)
+              const Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(painter: FinderMarks()),
+                ),
+              ),
             if (_focus != null)
               Positioned(
                 top: 18,
                 left: 18,
                 right: 18,
                 child: LensRing(
-                  enabled: !_busy,
+                  enabled: !_busy && !_counting,
                   manual: _focus!.manualFocus,
                   value: _distance,
                   reset: () => _focusOn(),
                   change: (value) => _focusOn(distance: value),
+                ),
+              ),
+            if (_stamp != 'off')
+              Positioned(
+                bottom: 10,
+                right: 14,
+                child: IgnorePointer(
+                  child: Text(
+                    _look.stampText!,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      color: Color(0xffffa347),
+                      backgroundColor: Color(0x88000000),
+                    ),
+                  ),
+                ),
+              ),
+            if (_counting)
+              Center(
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    ' $_remaining ',
+                    style: const TextStyle(
+                      color: _paper,
+                      fontSize: 48,
+                      backgroundColor: Color(0x99000000),
+                    ),
+                  ),
                 ),
               ),
             if (_wind)
@@ -981,25 +1206,36 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
     ),
   );
 
-  Widget _shutter() => ReleaseButton(
-    wind: _wind,
-    action: _busy || _focusing
-        ? null
-        : _wind
-        ? () {
-            HapticFeedback.selectionClick();
-            setState(() => _wind = false);
-          }
-        : _shoot,
-  );
+  Widget _shutter() => _counting
+      ? SizedBox.square(
+          dimension: 78,
+          child: IconButton.filled(
+            tooltip: tr('ยกเลิกตั้งเวลา', 'Cancel timer'),
+            onPressed: () => setState(_cancelTimer),
+            icon: const Icon(Icons.close, size: 32),
+          ),
+        )
+      : ReleaseButton(
+          wind: _wind,
+          action: _busy || _focusing
+              ? null
+              : _wind
+              ? () {
+                  _feedback(wind: true);
+                  setState(() => _wind = false);
+                }
+              : _release,
+        );
 
   Widget _filmButton() => TextButton(
-    onPressed: _busy
+    onPressed: _busy || _counting
         ? null
         : () async {
             final selected = await pickFilm(context, _film);
             if (selected != null && mounted) {
-              HapticFeedback.selectionClick();
+              if (widget.preferences?.vibration ?? true) {
+                HapticFeedback.selectionClick();
+              }
               setState(() => _film = selected);
             }
           },
@@ -1042,7 +1278,7 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
     children: [
       IconButton(
         tooltip: tr('ลดความสว่าง', 'Darker'),
-        onPressed: _busy || _light <= -2
+        onPressed: _busy || _counting || _light <= -2
             ? null
             : () => setState(() => _light--),
         icon: const Icon(Icons.remove),
@@ -1080,14 +1316,16 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
       ),
       IconButton(
         tooltip: tr('เพิ่มความสว่าง', 'Brighter'),
-        onPressed: _busy || _light >= 2 ? null : () => setState(() => _light++),
+        onPressed: _busy || _counting || _light >= 2
+            ? null
+            : () => setState(() => _light++),
         icon: const Icon(Icons.add),
       ),
     ],
   );
 
   Widget _sendButton(int count) => OutlinedButton(
-    onPressed: !_busy && count > 0 ? _submit : null,
+    onPressed: !_busy && !_counting && count > 0 ? _submit : null,
     child: Text(tr('ส่งล้าง', 'Develop')),
   );
 
@@ -1100,9 +1338,11 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
       const SizedBox(height: 9),
       if (live) ...[
         FrameMeter(count),
-        const SizedBox(height: 14),
+        const SizedBox(height: 6),
+        _tools(),
+        const SizedBox(height: 6),
         SizedBox(
-          height: (height - 444).clamp(220, 550).toDouble(),
+          height: (height - 490).clamp(220, 550).toDouble(),
           child: _viewfinder(),
         ),
         _lightControls(),
@@ -1113,7 +1353,7 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
             _shutter(),
             Expanded(
               child: TextButton(
-                onPressed: !_busy && count > 0 ? _submit : null,
+                onPressed: !_busy && !_counting && count > 0 ? _submit : null,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [

@@ -1,6 +1,12 @@
 package com.thestreets1412.after_the_click
 
 import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.media.AudioAttributes
+import android.media.SoundPool
+import android.view.HapticFeedbackConstants
+import android.view.KeyEvent
+import io.flutter.FlutterInjector
 import android.hardware.camera2.CaptureRequest
 import androidx.camera.camera2.interop.Camera2CameraControl
 import androidx.camera.camera2.interop.Camera2CameraInfo
@@ -31,6 +37,85 @@ class MainActivity : FlutterActivity() {
     private var pendingRoll: String? = null
     private var tapsReady = false
     private lateinit var channel: MethodChannel
+    private var shutter: MethodChannel? = null
+    private var armed = false
+    private var resumed = false
+    private val heldKeys = mutableSetOf<Int>()
+    private var sounds: SoundPool? = null
+    private var shutterClip = 0
+    private var windClip = 0
+
+    override fun onResume() {
+        super.onResume()
+        resumed = true
+    }
+
+    override fun onPause() {
+        resumed = false
+        heldKeys.clear()
+        super.onPause()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val key = event.keyCode
+        if (key == KeyEvent.KEYCODE_VOLUME_UP || key == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            if (event.action == KeyEvent.ACTION_UP && heldKeys.remove(key)) return true
+            if (heldKeys.contains(key)) return true
+            if (armed && resumed && hasWindowFocus() && event.action == KeyEvent.ACTION_DOWN &&
+                event.repeatCount == 0 && !event.isCanceled) {
+                heldKeys.add(key)
+                shutter?.invokeMethod("press", null)
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun loadClip(name: String): Int {
+        val asset = FlutterInjector.instance().flutterLoader()
+            .getLookupKeyForAsset("assets/sounds/$name.wav")
+        return assets.openFd(asset).use { sounds?.load(it, 1) ?: 0 }
+    }
+
+    private fun connectShutter(engine: FlutterEngine) {
+        runCatching {
+            sounds = SoundPool.Builder().setMaxStreams(2).setAudioAttributes(
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+            ).build()
+            shutterClip = loadClip("shutter")
+            windClip = loadClip("wind")
+        }
+        shutter = MethodChannel(engine.dartExecutor.binaryMessenger, "after_the_click/shutter")
+        shutter?.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "arm" -> armed = call.arguments == true
+                "feedback" -> if (resumed && hasWindowFocus()) {
+                    val wind = call.argument<Boolean>("wind") == true
+                    if (call.argument<Boolean>("vibration") == true) {
+                        window.decorView.performHapticFeedback(
+                            if (wind) HapticFeedbackConstants.CLOCK_TICK else HapticFeedbackConstants.VIRTUAL_KEY
+                        )
+                    }
+                    if (call.argument<Boolean>("sound") == true) {
+                        val clip = if (wind) windClip else shutterClip
+                        if (clip != 0) sounds?.play(clip, 1f, 1f, 1, 0, 1f)
+                    }
+                }
+                else -> return@setMethodCallHandler result.notImplemented()
+            }
+            result.success(null)
+        }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        armed = false
+        shutter?.setMethodCallHandler(null)
+        shutter = null
+        sounds?.release()
+        sounds = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -100,6 +185,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        connectShutter(flutterEngine)
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "after_the_click/reminders")
         channel.setMethodCallHandler { call, result ->
             try {
@@ -137,6 +223,12 @@ class MainActivity : FlutterActivity() {
                 try {
                     when (call.method) {
                         "focusLens" -> focusLens(call, result)
+                        "hasFlash" -> {
+                            val id = requireNotNull(call.argument<String>("id"))
+                            val manager = getSystemService(CAMERA_SERVICE) as? CameraManager
+                            val info = manager?.getCameraCharacteristics(id)
+                            result.success(info?.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true)
+                        }
                         "prepareStorage" -> {
                             // CameraX may leave an unprocessed JPEG if the process dies.
                             // Only inspect its own filename pattern before starting the camera.

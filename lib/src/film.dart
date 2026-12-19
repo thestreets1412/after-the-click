@@ -30,9 +30,27 @@ enum Film {
 /// A per-frame tonal adjustment, not a hardware ISO or exposure setting.
 /// The same sRGB transform drives the viewfinder and the stored negative.
 class FilmLook {
-  const FilmLook([this.film = Film.natural, this.light = 0]);
+  const FilmLook([Film film = Film.natural, int light = 0])
+    : this.capture(film, light);
+  const FilmLook.capture(
+    this.film,
+    this.light, {
+    this.stamp,
+    this.buddhist = false,
+  });
   final Film film;
   final int light;
+  final DateTime? stamp;
+  final bool buddhist;
+
+  /// Local shutter date, frozen with the other capture settings for retries.
+  String? get stampText {
+    final date = stamp;
+    if (date == null) return null;
+    String two(int value) => (value % 100).toString().padLeft(2, '0');
+    final year = date.year + (buddhist ? 543 : 0);
+    return '${two(date.day)} ${two(date.month)} ${two(year)}';
+  }
 
   List<double> get matrix {
     final List<double> m = switch (film) {
