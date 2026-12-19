@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:typed_data';
+
+import 'print_back.dart';
 
 import 'language.dart';
 
@@ -13,11 +16,15 @@ class TransferPage extends StatefulWidget {
     super.key,
     required this.lab,
     this.item,
+    this.print,
+    this.design,
     this.onConnection,
   });
   final ValueChanged<bool>? onConnection;
   final LocalLab lab;
   final String? item;
+  final PrintInfo? print;
+  final BackDesign? design;
   @override
   State<TransferPage> createState() => _TransferPageState();
 }
@@ -28,6 +35,9 @@ class _TransferPageState extends State<TransferPage> {
   BluetoothReceiver? receiver;
   late Future<List<Delivery>> pending = lab.pendingTransfers();
   late final contacts = lab.friends();
+  late final preview = lab.readPrint(widget.item!);
+  late final destination = lab.giftAlbumTitle();
+  bool back = false;
   String selected = '';
   bool get active => sender != null || receiver != null;
   bool get sending => widget.item != null;
@@ -35,6 +45,15 @@ class _TransferPageState extends State<TransferPage> {
   double? fraction;
   bool finished = false;
   int generation = 0;
+  DialogRoute<bool>? _prompt;
+
+  void _dismissPrompt() {
+    final route = _prompt;
+    if (route != null && route.isActive) {
+      route.navigator?.removeRoute(route);
+    }
+  }
+
   void report(String s, double? f) {
     if (!mounted) return;
     setState(() {
@@ -43,14 +62,17 @@ class _TransferPageState extends State<TransferPage> {
     });
   }
 
-  Future<bool> verify(String peer, String code) async {
+  Future<bool> verify(String peer, String code, [GiftInfo? info]) async {
+    final token = generation;
+    final tx = sender != null;
     if (sending && selected.isNotEmpty && peer != selected) {
       throw StateError('Wrong friend');
     }
     final name = await lab.friendName(peer);
-    if (!mounted) return false;
+    final album = tx ? '' : await lab.giftAlbumTitle();
+    if (!mounted || token != generation) throw StateError('Interrupted');
     var nickname = '';
-    final ok = await showDialog<bool>(
+    final prompt = _prompt = DialogRoute<bool>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
@@ -76,6 +98,10 @@ class _TransferPageState extends State<TransferPage> {
                 'Check that this code matches on both devices.',
               ),
             ),
+            if (info != null) ...[
+              const SizedBox(height: 12),
+              _GiftTicket(info: info),
+            ],
             if (name == null)
               TextField(
                 maxLength: 32,
@@ -89,14 +115,19 @@ class _TransferPageState extends State<TransferPage> {
               ),
             const SizedBox(height: 12),
             Text(
-              sender != null
-                  ? tr(
-                      'ส่งรูปอัดใบนี้พร้อมข้อความและลายมือ เมื่อเพื่อนบันทึกสำเร็จ รูปใบนี้จะถูกลบจากเครื่องคุณอย่างถาวร',
-                      'Send this print with its note and handwriting? When your friend saves it, this print will be permanently removed from your device.',
-                    )
+              tx
+                  ? info == null
+                        ? tr(
+                            'ส่งคำยืนยันให้เพื่อนคนเดิมเพื่อจบรายการค้าง',
+                            'Finish this pending handoff with the same friend.',
+                          )
+                        : tr(
+                            'เมื่อเพื่อนบันทึกสำเร็จ ใบนี้จะถูกนำออกจากคลังของคุณถาวร',
+                            'Once your friend saves this print, it leaves your library permanently.',
+                          )
                   : tr(
-                      'รับรูปอัดพร้อมข้อความและลายมือเข้าอัลบั้มจากเพื่อน',
-                      'Receive this print, note and handwriting in your gift album?',
+                      'เมื่อยืนยันครบทั้งสองฝ่าย รูปจะอยู่ในอัลบั้ม “$album”',
+                      'Once both sides confirm, find this print in “$album”.',
                     ),
             ),
           ],
@@ -109,15 +140,26 @@ class _TransferPageState extends State<TransferPage> {
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(
-              sender != null
-                  ? tr('ยืนยันย้ายรูป', 'Move print')
-                  : tr('รับรูป', 'Receive'),
+              tx
+                  ? info == null
+                        ? tr('ยืนยันรายการ', 'Confirm')
+                        : tr('มอบใบนี้', 'Give this print')
+                  : tr('รับใบนี้', 'Accept print'),
             ),
           ),
         ],
       ),
     );
-    if (ok != true || !mounted) return false;
+    final expiry = Timer(const Duration(seconds: 95), () {
+      if (_prompt == prompt) _dismissPrompt();
+    });
+    final ok = await Navigator.of(context).push(prompt);
+    expiry.cancel();
+    if (_prompt == prompt) _prompt = null;
+    if (ok == null || !mounted || token != generation) {
+      throw StateError('Interrupted');
+    }
+    if (!ok) return false;
     if (name == null) {
       await lab.rememberFriend(
         peer,
@@ -129,11 +171,12 @@ class _TransferPageState extends State<TransferPage> {
             : nickname,
       );
     }
+    if (!mounted || token != generation) throw StateError('Interrupted');
     return true;
   }
 
   Future<void> start({Delivery? resume}) async {
-    if (active) return;
+    if (active || (sending && resume == null && !canStartGift)) return;
     widget.onConnection?.call(true);
     final token = ++generation;
     final tx = sending || resume != null;
@@ -147,10 +190,18 @@ class _TransferPageState extends State<TransferPage> {
       if (token == generation) report(text, f);
     }
 
+    Future<bool> confirm(String peer, String code, [GiftInfo? info]) async {
+      if (!mounted || token != generation) throw StateError('Interrupted');
+      return verify(peer, code, info);
+    }
+
     void error() {
-      update(
+      if (!mounted || token != generation) return;
+      generation++;
+      _dismissPrompt();
+      report(
         tr(
-          'เชื่อมต่อไม่สำเร็จหรือการส่งขาดช่วง ตรวจ Bluetooth และสิทธิ์อุปกรณ์ใกล้เคียง จากนั้นเปิดรับใหม่ทั้งคู่ หากมีรายการค้าง ให้ส่งต่อกับเครื่องเดิม',
+          'เชื่อมต่อไม่สำเร็จหรือการส่งขาดช่วง ตรวจ Bluetooth และสิทธิ์อุปกรณ์ใกล้เคียง จากนั้นเปิดแท็บรับรูปทั้งคู่ หากมีรายการค้าง ให้ส่งต่อกับเครื่องเดิม',
           'Connection interrupted. Check Bluetooth and nearby device permissions. Reopen Receive on both devices. For a pending transfer, resume with the same friend.',
         ),
         null,
@@ -165,36 +216,57 @@ class _TransferPageState extends State<TransferPage> {
         await PrintSender(
           lab,
           link,
-          verify,
+          confirm,
           update,
+          onOffer: confirm,
         ).send(item: widget.item, resume: resume);
-        finished = true;
+        if (!mounted || token != generation) return;
+        setState(() => finished = true);
         await link.close();
       } else {
-        final inbox = PrintReceiver(lab, verify, update);
-        final listener = receiver = BluetoothReceiver(inbox.handle, (n) {
-          if (inbox.size > 0 && inbox.phase == 'accept' && (n % 32768 < 520)) {
-            update(
-              tr('กำลังรับภาพ', 'Receiving print'),
-              (n / inbox.size).clamp(0, 1),
-            );
-          }
-        }, error);
+        final inbox = PrintReceiver(lab, confirm, update, onOffer: confirm);
+        final listener = receiver = BluetoothReceiver(
+          inbox.handle,
+          (n) {
+            if (inbox.size > 0 &&
+                inbox.phase == 'accept' &&
+                (n % 32768 < 520)) {
+              update(
+                tr('กำลังรับภาพ', 'Receiving print'),
+                (n / inbox.size).clamp(0, 1),
+              );
+            }
+          },
+          error,
+          isTerminal: () =>
+              inbox.phase == 'received' ||
+              inbox.phase == 'declined' ||
+              inbox.phase == 'noSpace',
+        );
         await listener.start();
+        if (inbox.phase != null) return;
         update(
           tr(
-            'พร้อมรับรูป · ให้เพื่อนกดส่งตอนนี้',
-            'Ready to receive · Your friend can send now',
+            'พร้อมรับรูป · ให้เพื่อนกดส่งหรือส่งต่อตอนนี้',
+            'Ready · Your friend can send or resume now',
           ),
           null,
         );
       }
     } on StateError catch (e) {
-      if (e.message == 'Wrong friend') {
+      if (e.message == 'Parcel too large') {
         update(
           tr(
-            'เครื่องที่พบไม่ตรงกับเพื่อนที่เลือก ยังไม่ได้ส่งรูป กรุณาให้เพื่อนเปิดรับรูปอีกครั้ง',
-            'This device belongs to a different friend. Your print is still here. Ask the selected friend to start receiving again.',
+            'รูปใหญ่เกินส่งผ่าน Bluetooth รูปยังอยู่ในคลัง',
+            'Too large for Bluetooth. Your print is still in your library.',
+          ),
+          null,
+        );
+      } else if (e.message == 'Wrong friend') {
+        update(
+          tr(
+            'เครื่องที่พบไม่ตรงกับเพื่อนที่เลือก กรุณาให้เพื่อนคนเดิมเปิดรับรูปอีกครั้ง',
+            'Different friend detected. Ask the original friend to start receiving again.',
           ),
           null,
         );
@@ -208,6 +280,7 @@ class _TransferPageState extends State<TransferPage> {
 
   Future<void> stop() async {
     generation++;
+    _dismissPrompt();
     await sender?.close();
     await receiver?.close();
     if (mounted) {
@@ -231,6 +304,63 @@ class _TransferPageState extends State<TransferPage> {
     super.dispose();
   }
 
+  Widget _preview() => Column(
+    children: [
+      DecoratedBox(
+        decoration: const BoxDecoration(
+          color: Color(0xfffff9ed),
+          boxShadow: [
+            BoxShadow(
+              color: Color(0x3027160b),
+              blurRadius: 12,
+              offset: Offset(0, 5),
+            ),
+          ],
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 10, 10, 16),
+          child: SizedBox(
+            height: 155,
+            width: 230,
+            child: back
+                ? PrintBack(note: widget.print!.note, design: widget.design!)
+                : FutureBuilder<Uint8List>(
+                    future: preview,
+                    builder: (_, snap) {
+                      if (snap.hasError) {
+                        return Center(
+                          child: Text(
+                            tr('เปิดรูปไม่ได้', 'Preview unavailable'),
+                          ),
+                        );
+                      }
+                      if (!snap.hasData) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      return Image.memory(
+                        snap.requireData,
+                        fit: BoxFit.contain,
+                        cacheWidth: 500,
+                        semanticLabel: tr('รูปที่จะมอบ', 'Print to give'),
+                      );
+                    },
+                  ),
+          ),
+        ),
+      ),
+      if (widget.print != null && widget.design != null)
+        TextButton.icon(
+          icon: const Icon(Icons.flip),
+          onPressed: () => setState(() => back = !back),
+          label: Text(
+            back
+                ? tr('ดูด้านหน้า', 'View front')
+                : tr('ตรวจด้านหลัง', 'Check the back'),
+          ),
+        ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -247,12 +377,14 @@ class _TransferPageState extends State<TransferPage> {
           child: ListView(
             padding: const EdgeInsets.all(24),
             children: [
-              const SizedBox(height: 18),
-              const Icon(
-                Icons.bluetooth_connected,
-                size: 48,
-                color: Color(0xff35554c),
-              ),
+              if (!active && sending)
+                _preview()
+              else
+                const Icon(
+                  Icons.bluetooth_connected,
+                  size: 48,
+                  color: Color(0xff35554c),
+                ),
               const SizedBox(height: 16),
               Text(
                 sending
@@ -266,28 +398,57 @@ class _TransferPageState extends State<TransferPage> {
                 ),
               ),
               const SizedBox(height: 16),
-              Text(
-                sending
-                    ? tr(
-                        'ให้เพื่อนเปิดแท็บรับรูป แล้วกดเปิดรับรูปก่อน วางเครื่องไว้ใกล้กันและเปิดหน้านี้ค้างไว้จนส่งเสร็จ',
-                        'Ask your friend to open the Receive tab and tap Start receiving. Keep both devices nearby and stay on this screen until the transfer finishes.',
-                      )
-                    : tr(
-                        'เปิดรับรูปทีละใบ ให้ผู้ส่งเลือกส่งรูปผ่าน Bluetooth แล้วตรวจรหัสทั้งสองจอให้ตรงกัน',
-                        'Receive one print at a time. Ask the sender to send via Bluetooth, then compare the codes on both devices.',
-                      ),
-              ),
-              const SizedBox(height: 14),
-              if (sending)
+              if (!active && !canStartGift)
                 Text(
                   tr(
-                    'นี่คือการย้ายรูปอัด ไม่เก็บสำเนาใบนี้ไว้ หากเป็นใบสุดท้ายจะไม่มีรูปนี้ในอัลบั้มของคุณอีก เนกาทีฟที่ยังเก็บไว้จะอยู่เหมือนเดิม',
-                    'This print will move to your friend. If it is your last copy, the photo will disappear from your album. Any negatives you kept will stay with you.',
+                    'พักการมอบรูปใหม่ชั่วคราว ผู้รับยังเปิดรับรายการค้างได้ ผู้ส่งเลือกส่งต่อกับเพื่อนคนเดิมในแท็บรับรูป',
+                    'New gifts are paused. To finish pending transfers, open Receive on both devices. The recipient starts receiving and the sender taps Resume.',
+                  ),
+                )
+              else if (!active)
+                Text(
+                  sending
+                      ? tr(
+                          'ให้เพื่อนเปิดแท็บรับรูป แล้วกดเปิดรับรูปก่อน วางเครื่องไว้ใกล้กันและเปิดหน้านี้ค้างไว้จนส่งเสร็จ',
+                          'Ask your friend to open the Receive tab and tap Start receiving. Keep both devices nearby and stay on this screen until the transfer finishes.',
+                        )
+                      : tr(
+                          'เปิดรับรูปทีละใบ ให้ผู้ส่งเลือกส่งรูปผ่าน Bluetooth แล้วตรวจรหัสทั้งสองจอให้ตรงกัน',
+                          'Receive one print at a time. Ask the sender to send via Bluetooth, then compare the codes on both devices.',
+                        ),
+                ),
+              const SizedBox(height: 14),
+              if (!active && !sending)
+                FutureBuilder<String>(
+                  future: destination,
+                  builder: (_, snap) => snap.hasData
+                      ? ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.photo_album_outlined),
+                          title: Text(snap.requireData),
+                          subtitle: Text(
+                            tr('อัลบั้มปลายทาง', 'Your receiving album'),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              if (!active && sending && canStartGift)
+                Text(
+                  tr(
+                    'มอบรูปพร้อมข้อความและลายมือ ถ้าเป็นใบสุดท้าย รูปจะหายจากอัลบั้ม เนกาทีฟที่เก็บไว้ยังอยู่ หากอยากเก็บใบนี้ ให้กลับไปเลือก “แชร์สำเนา”',
+                    'This print will move to your friend. If it is your last copy, the photo will disappear from your album. Notes and handwriting travel with it. You keep your negatives. To keep this print too, go back and choose “Share a copy”.',
                   ),
                   style: TextStyle(color: Color(0xff94331b)),
                 ),
               const SizedBox(height: 18),
               if (active) ...[
+                if (receiver != null && fraction == 1)
+                  Text(
+                    tr(
+                      'รอให้ฝั่งผู้ส่งยืนยันว่าเสร็จแล้วก่อนปิดการเชื่อมต่อ',
+                      'Wait for the sender to confirm completion before disconnecting.',
+                    ),
+                  ),
                 if (fraction != null) LinearProgressIndicator(value: fraction),
                 const SizedBox(height: 12),
                 Semantics(
@@ -337,7 +498,7 @@ class _TransferPageState extends State<TransferPage> {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (sending && waiting.isEmpty)
+                        if (sending && canStartGift && waiting.isEmpty)
                           FutureBuilder<Map<String, String>>(
                             future: contacts,
                             builder: (context, snapshot) {
@@ -379,7 +540,7 @@ class _TransferPageState extends State<TransferPage> {
                               );
                             },
                           ),
-                        if (!sending || waiting.isEmpty)
+                        if (!sending || (canStartGift && waiting.isEmpty))
                           FilledButton.icon(
                             onPressed: () => start(),
                             icon: const Icon(Icons.bluetooth),
@@ -411,7 +572,7 @@ class _TransferPageState extends State<TransferPage> {
                               subtitle: FutureBuilder<String?>(
                                 future: lab.friendName(d.peer),
                                 builder: (_, s) => Text(
-                                  '${s.data ?? tr('เพื่อน', 'Friend')} · ${d.id.substring(0, 6)}',
+                                  '${s.data ?? tr('เพื่อน', 'Friend')} · ${giftReference(d.id)}',
                                 ),
                               ),
                               trailing: d.phase == 'held'
@@ -440,4 +601,58 @@ class _TransferPageState extends State<TransferPage> {
       ),
     ),
   );
+}
+
+class _GiftTicket extends StatelessWidget {
+  const _GiftTicket({required this.info});
+  final GiftInfo info;
+
+  @override
+  Widget build(BuildContext context) {
+    final attachments = [
+      if (info.hasNote) tr('ข้อความ', 'Note'),
+      if (info.hasInk) tr('ลายมือ', 'Handwriting'),
+    ];
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xfff7e8c9),
+        border: Border.all(color: const Color(0xffaf916c)),
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: DefaultTextStyle(
+        style: const TextStyle(color: Color(0xff493423), fontSize: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              tr('ใบอัด  ·  ${info.reference}', 'PRINT  ·  ${info.reference}'),
+              style: const TextStyle(
+                fontFamily: 'monospace',
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const Divider(color: Color(0xffaf916c)),
+            if (info.ordinal == 0)
+              Text(
+                tr(
+                  'รูปหนึ่งใบ อาจมีข้อความและลายมือ',
+                  'One print, possibly with a note and handwriting',
+                ),
+              )
+            else ...[
+              Text(tr('เฟรมที่ ${info.ordinal}', 'Frame ${info.ordinal}')),
+              Text(
+                attachments.isEmpty
+                    ? tr('ด้านหลังว่าง', 'Blank back')
+                    : attachments.join(' · '),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }

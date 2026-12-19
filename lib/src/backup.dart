@@ -138,6 +138,16 @@ extension LibraryBackup on LocalLab {
       if (rows('prints').any((p) => sent.contains(p.first))) {
         throw TransferConflict();
       }
+      // A transfer receipt survives restore. Never replace a still-owned
+      // gift with an older snapshot that predates its arrival, including
+      // after moving the print out of the inbox or migrating devices.
+      final incomingIds = rows('prints').map((p) => p.first as String).toSet();
+      final gifts = await _rows(
+        "SELECT p.id FROM prints p JOIN operations o ON p.op_id=o.id WHERE o.kind='receive'",
+      );
+      if (gifts.any((p) => !incomingIds.contains(p.read<String>('id')))) {
+        throw TransferConflict();
+      }
       final ids = <String, String>{};
       // Register fresh files for cleanup before writing them. After interruption
       // _recover removes only unreferenced files, on either side of the commit.

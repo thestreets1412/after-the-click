@@ -379,13 +379,18 @@ class _PrintViewerState extends State<PrintViewer> {
                 await Navigator.push<void>(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => TransferPage(lab: lab, item: id),
+                    builder: (_) => TransferPage(
+                      lab: lab,
+                      item: id,
+                      print: _print,
+                      design: _design,
+                    ),
                   ),
                 );
                 await _load(id);
               }),
               icon: const Icon(Icons.bluetooth),
-              tooltip: tr('ส่งให้เพื่อน', 'Send to a friend'),
+              tooltip: tr('มอบรูปอัดให้เพื่อน', 'Give this print to a friend'),
             ),
           if (!_busy && _error == null && _items.isNotEmpty)
             IconButton(

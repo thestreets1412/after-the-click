@@ -113,8 +113,8 @@ class _BackupPageState extends State<BackupPage> {
       }
     } on TransferConflict {
       message = tr(
-        'มีรายการส่งรูปค้างอยู่ หรือไฟล์มีรูปที่เคยมอบให้เพื่อนแล้ว ตรวจที่แท็บรับรูป',
-        'A transfer is pending or this archive contains prints already given away. Check Receive.',
+        'ตรวจรายการค้างที่แท็บรับรูป หรือเลือกไฟล์ที่มีรูปที่ได้รับครบและไม่มีรูปที่มอบไปแล้ว',
+        'Check pending moves in Receive. Choose a backup that keeps your received prints and excludes prints already given away.',
       );
     } on FileSystemException {
       message = tr(

@@ -71,6 +71,32 @@ Uint8List _parcel(Uint8List image, String note, String design) {
 }
 
 extension Exchange on LocalLab {
+  Future<String> giftAlbumTitle() => _run(() async {
+    final rows = await _rows("SELECT title FROM albums WHERE id='gift-inbox'");
+    return rows.isEmpty
+        ? tr('จากเพื่อน', 'From friends')
+        : rows.single.read<String>('title');
+  });
+
+  /// Describe the exact parcel, including when its print is locked for retry.
+  Future<({int ordinal, bool hasNote, bool hasInk})> describeGift(
+    Delivery delivery,
+    Uint8List data,
+  ) => _run(() async {
+    final row = await _one(
+      'SELECT f.ordinal FROM prints p JOIN frames f ON f.id=p.frame_id WHERE p.id=?',
+      [delivery.item],
+    );
+    final parcel = _unpack(data);
+    return (
+      ordinal: row.read<int>('ordinal'),
+      hasNote: parcel.note.isNotEmpty,
+      hasInk:
+          parcel.design.isNotEmpty &&
+          (jsonDecode(parcel.design)['ink'] as List).isNotEmpty,
+    );
+  });
+
   Future<String> identitySeed() => _run(() async {
     await _exec("INSERT OR IGNORE INTO transfer_keys VALUES('identity',?)", [
       base64Encode(List.generate(32, (_) => _random.nextInt(256))),
@@ -212,7 +238,13 @@ extension Exchange on LocalLab {
     Uint8List data,
   ) => _run(() async {
     if (AssetFiles.digest(data) != digest) throw const FormatException();
-    if (await _match(id, peer, digest) != null) return;
+    final existing = await _match(id, peer, digest);
+    if (existing != null) {
+      if (existing.read<String>('phase') != 'held') {
+        throw StateError('Transfer no longer awaiting confirmation');
+      }
+      return;
+    }
     final incoming = _unpack(data);
     final (clean, _) = await AssetFiles.prepareCapture(incoming.image);
     final safe = _parcel(clean, incoming.note, incoming.design);
