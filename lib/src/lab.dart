@@ -9,6 +9,7 @@ import 'package:path/path.dart' as path;
 import 'package:sqlite3/sqlite3.dart' show SqliteException;
 import 'package:synchronized/synchronized.dart';
 
+import 'archive.dart';
 import 'database.dart' show LabDatabase;
 import 'domain.dart';
 import 'files.dart';
@@ -16,6 +17,8 @@ import 'film.dart';
 import 'language.dart';
 
 part 'journal.dart';
+part 'backup.dart';
+part 'storage.dart';
 part 'exchange.dart';
 
 enum Product { film, bag, box }
@@ -109,6 +112,7 @@ final class LocalLab {
         lab._today,
       ]);
       await lab._recover();
+      await lab._clearBackupScratch();
       await lab.inventory();
       await lab._refreshAll();
       return lab;

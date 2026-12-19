@@ -90,6 +90,11 @@ class _Handwriting extends CustomPainter {
   bool shouldRepaint(_Handwriting oldDelegate) => true;
 }
 
+void paintPrintInk(Canvas canvas, Size size, BackDesign design) {
+  _Handwriting(design.strokes).paint(canvas, size);
+  const _Ruling().paint(canvas, size);
+}
+
 class PrintBack extends StatelessWidget {
   const PrintBack({super.key, required this.note, required this.design});
   final String note;

@@ -20,6 +20,8 @@ import 'lab_panel.dart';
 import 'reminders.dart';
 import 'language.dart';
 import 'welcome.dart';
+import 'backup_page.dart';
+import 'storage_page.dart';
 
 const _paper = Color(0xfffbefdc);
 const _ink = Color(0xff292621);
@@ -178,6 +180,16 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
                 onTap: () => Navigator.pop(sheet, 'language'),
               ),
               ListTile(
+                leading: const Icon(Icons.lock_outline),
+                title: Text(tr('สำรองและกู้คืน', 'Backup & restore')),
+                onTap: () => Navigator.pop(sheet, 'backup'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.storage_outlined),
+                title: Text(tr('พื้นที่จัดเก็บ', 'Storage')),
+                onTap: () => Navigator.pop(sheet, 'storage'),
+              ),
+              ListTile(
                 leading: const Icon(Icons.mail_outline),
                 title: Text(tr('เปิดซองตัวอย่าง', 'Explore sample envelope')),
                 subtitle: Text(
@@ -226,6 +238,27 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
     }
     _requested = false;
     if (_lens != _Lens.idle) _stop();
+    if (action == 'backup' || action == 'storage') {
+      setState(() {});
+      final restored = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => action == 'backup'
+              ? BackupPage(lab: widget.storage!)
+              : StoragePage(lab: widget.storage!),
+        ),
+      );
+      if (!mounted) return;
+      if (restored == true) {
+        _target = null;
+        _wind = false;
+        _tab = StudioTab.lab;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('กู้คืนคลังรูปแล้ว', 'Library restored'))),
+        );
+      }
+      await _run();
+      return;
+    }
     setState(() => _tour = true);
   }
 
@@ -593,6 +626,24 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
     }
     _run(() async {
       final Uint8List bytes;
+      try {
+        await widget.storage?.checkCaptureSpace();
+      } on FileSystemException {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                tr(
+                  'พื้นที่ไม่พอ กรุณาเพิ่มพื้นที่ก่อนถ่าย',
+                  'Free up space before taking a photo.',
+                ),
+              ),
+            ),
+          );
+        }
+        return;
+      }
+      if (!mounted || _lens != _Lens.live) return;
       try {
         bytes = await widget.camera.takePhoto();
       } catch (e) {

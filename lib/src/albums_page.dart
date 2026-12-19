@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'export_print.dart';
 import 'lab.dart';
 import 'negative_strip.dart' show editName;
 import 'language.dart';
@@ -294,6 +295,53 @@ class _AlbumPage extends StatefulWidget {
 }
 
 class _AlbumPageState extends State<_AlbumPage> {
+  final _selected = <String>{};
+  bool _selecting = false;
+  bool _sharing = false;
+
+  void _cancelSelection() {
+    if (_sharing) return;
+    setState(() {
+      _selected.clear();
+      _selecting = false;
+    });
+  }
+
+  void _toggle(String id) {
+    if (_sharing) return;
+    setState(() {
+      _selecting = true;
+      if (!_selected.add(id)) _selected.remove(id);
+    });
+  }
+
+  Future<void> _shareSelected() async {
+    if (_sharing || _selected.isEmpty) return;
+    final box = context.findRenderObject() as RenderBox;
+    final origin = box.localToGlobal(Offset.zero) & box.size;
+    setState(() => _sharing = true);
+    try {
+      final photos = Stream.fromIterable(_selected.toList())
+          .asyncMap(widget.lab.readPrint);
+      await sharePngs(photos, origin);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              tr(
+                'แชร์สำเนาไม่ได้ ตรวจรูปและพื้นที่ว่างแล้วลองอีกครั้ง',
+                'Could not share. Check the selected photos and available space.',
+              ),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
+  }
+
   late Future<List<AlbumPrintInfo>> prints = widget.lab.albumPrints(
     widget.album.id,
   );
@@ -318,139 +366,232 @@ class _AlbumPageState extends State<_AlbumPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.album.title)),
-    body: SafeArea(
-      child: FutureBuilder<List<AlbumPrintInfo>>(
-        future: prints,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) return _Retry(_refresh);
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          final items = snapshot.requireData;
-          if (items.isEmpty) {
-            return Center(
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_selecting,
+    onPopInvokedWithResult: (popped, _) {
+      if (!popped && _selecting) _cancelSelection();
+    },
+    child: Scaffold(
+      appBar: AppBar(
+        leading: _selecting
+            ? IconButton(
+                onPressed: _sharing ? null : _cancelSelection,
+                tooltip: tr('ยกเลิก', 'Cancel'),
+                icon: const Icon(Icons.close),
+              )
+            : null,
+        title: Text(
+          _selecting
+              ? tr(
+                  'เลือก ${_selected.length} ใบ',
+                  '${_selected.length} selected',
+                )
+              : widget.album.title,
+        ),
+        actions: [
+          if (!_selecting && widget.album.count > 0)
+            IconButton(
+              onPressed: () => setState(() => _selecting = true),
+              tooltip: tr('เลือกรูปเพื่อแชร์สำเนา', 'Select photos to share'),
+              icon: const Icon(Icons.checklist),
+            ),
+        ],
+      ),
+      bottomNavigationBar: _selecting
+          ? SafeArea(
+              top: false,
               child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  tr(
-                    'ยังไม่มีรูปในอัลบั้มนี้\nเปิดซองที่แล็บแล้วเลือกรูปที่จะย้ายมา',
-                    'This album is empty\nOpen an envelope at the lab and move prints here.',
-                  ),
-                  textAlign: TextAlign.center,
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      tr(
+                        'แชร์เฉพาะภาพด้านหน้าเต็มความละเอียด รูปอัดยังอยู่กับคุณ',
+                        'Full-resolution fronts only. You keep the prints.',
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 8),
+                    FilledButton.icon(
+                      onPressed: _selected.isEmpty || _sharing
+                          ? null
+                          : _shareSelected,
+                      icon: const Icon(Icons.ios_share),
+                      label: Text(
+                        _sharing
+                            ? tr('กำลังเตรียมรูป…', 'Preparing photos…')
+                            : tr('แชร์สำเนา PNG', 'Share PNG copies'),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            );
-          }
-          return Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 620),
-              child: ListView.builder(
-                padding: const EdgeInsets.fromLTRB(18, 18, 18, 40),
-                itemCount: items.length,
-                itemBuilder: (ctx, index) {
-                  final item = items[index];
-                  final large = index % 3 == 0;
-                  return Align(
-                    alignment: large
-                        ? Alignment.center
-                        : index.isOdd
-                        ? Alignment.centerLeft
-                        : Alignment.centerRight,
-                    child: FractionallySizedBox(
-                      widthFactor: large ? .94 : .79,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        child: Transform.rotate(
-                          angle: [-.027, .044, -.035][index % 3],
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            alignment: Alignment.topCenter,
-                            children: [
-                              Semantics(
-                                label: tr(
-                                  'เปิดรูปที่ ${index + 1} จาก ${items.length}',
-                                  'Open print ${index + 1} of ${items.length}',
-                                ),
-                                button: true,
-                                child: Material(
-                                  elevation: 5,
-                                  shadowColor: const Color(0x9957412f),
-                                  color: const Color(0xfffffcf6),
-                                  child: InkWell(
-                                    onTap: () => _open(item),
-                                    child: Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                        10,
-                                        10,
-                                        10,
-                                        12,
-                                      ),
-                                      child: Column(
-                                        children: [
-                                          AspectRatio(
-                                            aspectRatio: large ? 1.18 : 1,
-                                            child: _Thumbnail(
-                                              key: ValueKey(item.print.id),
-                                              lab: widget.lab,
-                                              id: item.print.id,
+            )
+          : null,
+      body: SafeArea(
+        child: FutureBuilder<List<AlbumPrintInfo>>(
+          future: prints,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) return _Retry(_refresh);
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final items = snapshot.requireData;
+            if (items.isEmpty) {
+              return Center(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text(
+                    tr(
+                      'ยังไม่มีรูปในอัลบั้มนี้\nเปิดซองที่แล็บแล้วเลือกรูปที่จะย้ายมา',
+                      'This album is empty\nOpen an envelope at the lab and move prints here.',
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              );
+            }
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 620),
+                child: ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(18, 18, 18, 40),
+                  itemCount: items.length,
+                  itemBuilder: (ctx, index) {
+                    final item = items[index];
+                    final selected = _selected.contains(item.print.id);
+                    final large = index % 3 == 0;
+                    return Align(
+                      alignment: large
+                          ? Alignment.center
+                          : index.isOdd
+                          ? Alignment.centerLeft
+                          : Alignment.centerRight,
+                      child: FractionallySizedBox(
+                        widthFactor: large ? .94 : .79,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          child: Transform.rotate(
+                            angle: [-.027, .044, -.035][index % 3],
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              alignment: Alignment.topCenter,
+                              children: [
+                                Semantics(
+                                  selected: _selecting ? selected : null,
+                                  label: _selecting
+                                      ? tr(
+                                          'รูปที่ ${index + 1}',
+                                          'Print ${index + 1}',
+                                        )
+                                      : tr(
+                                          'เปิดรูปที่ ${index + 1} จาก ${items.length}',
+                                          'Open print ${index + 1} of ${items.length}',
+                                        ),
+                                  button: true,
+                                  child: Material(
+                                    elevation: 5,
+                                    shadowColor: const Color(0x9957412f),
+                                    color: const Color(0xfffffcf6),
+                                    child: InkWell(
+                                      onTap: _selecting
+                                          ? () => _toggle(item.print.id)
+                                          : () => _open(item),
+                                      onLongPress: () => _toggle(item.print.id),
+                                      child: Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          10,
+                                          10,
+                                          10,
+                                          12,
+                                        ),
+                                        child: Column(
+                                          children: [
+                                            AspectRatio(
+                                              aspectRatio: large ? 1.18 : 1,
+                                              child: _Thumbnail(
+                                                key: ValueKey(item.print.id),
+                                                lab: widget.lab,
+                                                id: item.print.id,
+                                              ),
                                             ),
-                                          ),
-                                          const SizedBox(height: 12),
-                                          Row(
-                                            children: [
-                                              Text(
-                                                'Nº ${(index + 1).toString().padLeft(2, '0')}',
-                                                style: const TextStyle(
-                                                  fontFamily: 'monospace',
-                                                  color: Color(0xff935039),
+                                            const SizedBox(height: 12),
+                                            Row(
+                                              children: [
+                                                Text(
+                                                  'Nº ${(index + 1).toString().padLeft(2, '0')}',
+                                                  style: const TextStyle(
+                                                    fontFamily: 'monospace',
+                                                    color: Color(0xff935039),
+                                                  ),
                                                 ),
-                                              ),
-                                              const Spacer(),
-                                              if (item.print.note.isNotEmpty)
+                                                const Spacer(),
+                                                if (item.print.note.isNotEmpty)
+                                                  const Icon(
+                                                    Icons.edit_note,
+                                                    size: 19,
+                                                    color: Color(0xff815b46),
+                                                  ),
+                                                const SizedBox(width: 8),
                                                 const Icon(
-                                                  Icons.edit_note,
-                                                  size: 19,
-                                                  color: Color(0xff815b46),
+                                                  Icons.open_in_full,
+                                                  size: 17,
                                                 ),
-                                              const SizedBox(width: 8),
-                                              const Icon(
-                                                Icons.open_in_full,
-                                                size: 17,
-                                              ),
-                                            ],
-                                          ),
-                                        ],
+                                              ],
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
-                              Positioned(
-                                top: -9,
-                                child: IgnorePointer(
-                                  child: Transform.rotate(
-                                    angle: index.isEven ? .04 : -.06,
-                                    child: Container(
-                                      width: 79,
-                                      height: 22,
-                                      color: const Color(0xabcdb58b),
+                                if (_selecting)
+                                  Positioned(
+                                    right: 16,
+                                    top: 16,
+                                    child: IgnorePointer(
+                                      child: CircleAvatar(
+                                        backgroundColor: const Color(
+                                          0xfffffcf6,
+                                        ),
+                                        foregroundColor: const Color(
+                                          0xff183934,
+                                        ),
+                                        child: Icon(
+                                          selected
+                                              ? Icons.check_circle
+                                              : Icons.radio_button_unchecked,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                Positioned(
+                                  top: -9,
+                                  child: IgnorePointer(
+                                    child: Transform.rotate(
+                                      angle: index.isEven ? .04 : -.06,
+                                      child: Container(
+                                        width: 79,
+                                        height: 22,
+                                        color: const Color(0xabcdb58b),
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     ),
   );

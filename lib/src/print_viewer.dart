@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import 'albums_page.dart' show showCreateAlbumDialog;
+import 'export_print.dart';
 import 'files.dart';
 import 'lab.dart';
 import 'transfer_page.dart';
@@ -117,6 +118,34 @@ class _PrintViewerState extends State<PrintViewer> {
       if (!_rights) rethrow;
       await lab.repairPrint(_print.id);
       _pixels = await lab.readPrint(_print.id);
+    }
+  }
+
+  Future<void> _export() async {
+    final mode = await chooseExport(
+      context,
+      hasNotes: _print.note.isNotEmpty || _design.strokes.isNotEmpty,
+    );
+    if (mode == null || !mounted) return;
+    try {
+      final data = await renderExport(mode, _pixels!, _print.note, _design);
+      if (!mounted) return;
+      final box = context.findRenderObject() as RenderBox;
+      await sharePrint(data, box.localToGlobal(Offset.zero) & box.size);
+    } on NoteTooLong {
+      _say(
+        tr(
+          'ข้อความยาวเกินกว่าจะรวมในภาพเดียว ลองแชร์เฉพาะด้านหน้า',
+          'This note is too long for one image. Try sharing just the photo.',
+        ),
+      );
+    } catch (_) {
+      _say(
+        tr(
+          'แชร์รูปไม่ได้ ตรวจพื้นที่ว่างแล้วลองอีกครั้ง',
+          'Could not share. Check available space and try again.',
+        ),
+      );
     }
   }
 
@@ -337,6 +366,12 @@ class _PrintViewerState extends State<PrintViewer> {
               : tr('รูปในซอง', 'Envelope prints'),
         ),
         actions: [
+          if (!_busy && _error == null && _items.isNotEmpty)
+            IconButton(
+              onPressed: () => _run(_export),
+              icon: const Icon(Icons.ios_share),
+              tooltip: tr('แชร์สำเนา', 'Share a copy'),
+            ),
           if (!_busy && _error == null && _items.isNotEmpty)
             IconButton(
               onPressed: () => _run(() async {

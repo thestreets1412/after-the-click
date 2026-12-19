@@ -70,7 +70,8 @@ extension _Journal on LocalLab {
     List<_Output> files, {
     Uint8List? input,
   }) async {
-    await _files.reserve(files.fold<int>(0, (n, e) => n + e.size));
+    final bytes = files.fold<int>(0, (n, e) => n + e.size);
+    await _files.reserve(bytes + (kind == 'capture' ? _captureHeadroom : 0));
     _dirty = true;
     await _record(key, kind, target, 'pending', jsonEncode(files));
     _checkpoint?.call(Checkpoint.journal);
