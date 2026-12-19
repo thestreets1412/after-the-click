@@ -8,6 +8,9 @@ export 'src/files.dart' show AssetCorrupt;
 export 'src/lab.dart'
     show
         LocalLab,
+        BookPage,
+        BookLayout,
+        BookStorage,
         Product,
         Inventory,
         LibraryBackup,

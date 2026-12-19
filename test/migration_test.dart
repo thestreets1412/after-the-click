@@ -79,7 +79,7 @@ void main() {
       final next = sqlite3.open(file.path);
       try {
         expect(old.userVersion, 1);
-        expect(next.userVersion, 5);
+        expect(next.userVersion, 6);
         expect(
           next.select("SELECT label FROM rolls WHERE id='yes'").single['label'],
           '',

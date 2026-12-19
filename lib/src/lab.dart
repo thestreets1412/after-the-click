@@ -21,6 +21,7 @@ part 'journal.dart';
 part 'backup.dart';
 part 'storage.dart';
 part 'exchange.dart';
+part 'book_storage.dart';
 
 enum Product { film, bag, box }
 
@@ -619,6 +620,7 @@ final class LocalLab {
           throw StateError('Album full');
         }
       }
+      await _exec('DELETE FROM book_slots WHERE print_id=?', [id]);
       await _exec('UPDATE prints SET album_id=?,envelope_id=? WHERE id=?', [
         albumId,
         albumId == null ? p.read<String>('roll_id') : null,

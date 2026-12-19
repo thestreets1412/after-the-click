@@ -20,13 +20,13 @@ class LabDatabase extends _$LabDatabase {
       );
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => m.createAll(),
     onUpgrade: (m, from, to) async {
-      if (from < 1 || from > 4 || to != 5) {
+      if (from < 1 || from > 5 || to != 6) {
         throw StateError('Unsupported database version');
       }
       await transaction(() async {
@@ -48,14 +48,21 @@ class LabDatabase extends _$LabDatabase {
             "CREATE UNIQUE INDEX outgoing_item ON transfers(item) WHERE phase='sending'",
           );
         }
-        await m.addColumn(rolls, rolls.openAtUs);
-        await m.addColumn(rolls, rolls.letter);
-        await m.addColumn(albums, albums.memoryExcluded);
+        if (from < 5) {
+          await m.addColumn(rolls, rolls.openAtUs);
+          await m.addColumn(rolls, rolls.letter);
+          await m.addColumn(albums, albums.memoryExcluded);
+        }
+        await m.createTable(bookPages);
+        await m.createTable(bookSlots);
+        await customStatement(
+          'CREATE INDEX slots_by_print ON book_slots(print_id)',
+        );
         if ((await customSelect('PRAGMA foreign_key_check').get()).isNotEmpty) {
           throw StateError('Invalid references in migration');
         }
         // Keep the version and DDL atomic even if the process exits here.
-        await customStatement('PRAGMA user_version = 5');
+        await customStatement('PRAGMA user_version = 6');
       });
     },
   );

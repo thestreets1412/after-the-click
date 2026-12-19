@@ -89,3 +89,21 @@ CREATE TABLE transfers (
   payload BLOB
 );
 CREATE UNIQUE INDEX outgoing_item ON transfers(item) WHERE phase='sending';
+
+CREATE TABLE book_pages (
+  album_id TEXT NOT NULL REFERENCES albums(id) ON DELETE CASCADE,
+  page_no INTEGER NOT NULL CHECK (page_no >= 0),
+  layout TEXT NOT NULL CHECK (layout IN ('single','pair','trio')),
+  caption TEXT NOT NULL,
+  PRIMARY KEY (album_id, page_no)
+);
+CREATE TABLE book_slots (
+  album_id TEXT NOT NULL,
+  page_no INTEGER NOT NULL,
+  position INTEGER NOT NULL CHECK (position BETWEEN 0 AND 2),
+  print_id TEXT NOT NULL REFERENCES prints(id) ON DELETE CASCADE,
+  PRIMARY KEY (album_id, page_no, position),
+  UNIQUE (album_id, page_no, print_id),
+  FOREIGN KEY (album_id, page_no) REFERENCES book_pages(album_id, page_no) ON DELETE CASCADE
+);
+CREATE INDEX slots_by_print ON book_slots(print_id);

@@ -48,7 +48,9 @@ void main() {
       final before = await lab.roll(id);
       await lab.close();
       final db = sqlite3.open('${root.path}/lab.sqlite');
-      db.execute('ALTER TABLE rolls DROP COLUMN open_at_us');
+      db.execute(
+        'DROP TABLE book_slots; DROP TABLE book_pages; ALTER TABLE rolls DROP COLUMN open_at_us',
+      );
       db.execute('ALTER TABLE rolls DROP COLUMN letter');
       db.execute('ALTER TABLE albums DROP COLUMN memory_excluded');
       db.execute('ALTER TABLE rolls DROP COLUMN label');

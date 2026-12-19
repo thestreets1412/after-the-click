@@ -76,6 +76,13 @@ void main() {
     await t.enterText(find.byType(TextField), 'ความทรงจำ');
     await press('บันทึก');
     await waitFor(find.text('ความทรงจำ'));
+    await press('ร้านอัดรูป · 4×6 และโปสการ์ด');
+    await waitFor(find.text('4×6 ขอบขาว'));
+    await press('โปสการ์ด');
+    await waitFor(find.text('ใส่ข้อความหลังรูป'));
+    expect(find.text('ความทรงจำ'), findsNothing);
+    await t.pageBack();
+    await t.pumpAndSettle();
     await press('อัดเพิ่ม');
     await press('อัดเพิ่ม 1 ใบ');
     await waitFor(find.textContaining('1/2'));

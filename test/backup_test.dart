@@ -10,9 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 
 void main() {
-  test(
-    'M6 archive imports with no envelope deadline override or album exclusion',
-    () async {
+  for (final version in [1, 2]) {
+    test('Legacy archive v$version imports albums without book data', () async {
       final dir = await Directory.systemTemp.createTemp('legacy-backup-');
       final lab = await LocalLab.open(Directory('${dir.path}/db'));
       addTearDown(() async {
@@ -21,12 +20,19 @@ void main() {
       });
       final header = utf8.encode(
         jsonEncode({
-          'version': 1,
+          'version': version,
           'rolls': [
-            ['active', 'shooting', null, null, 'M6'],
+            [
+              'active',
+              'shooting',
+              null,
+              null,
+              'M6',
+              if (version == 2) ...[null, ''],
+            ],
           ],
           'albums': [
-            ['summer', 'Summer', null, null],
+            ['summer', 'Summer', null, null, if (version == 2) 1],
           ],
           'supplies': [
             [1, 2, 10, 10, 0],
@@ -52,9 +58,10 @@ void main() {
       await lab.restoreBackup(file, 'legacy archive password');
       expect((await lab.roll('active')).openAtUtc, isNull);
       expect((await lab.albums()).single.title, 'Summer');
-      expect(await lab.excludedAlbums(), isEmpty);
-    },
-  );
+      expect(await lab.excludedAlbums(), version == 1 ? isEmpty : {'summer'});
+      expect(await lab.bookPages('summer'), isEmpty);
+    });
+  }
 
   test(
     'Inconsistent authenticated backup cannot replace the current library',

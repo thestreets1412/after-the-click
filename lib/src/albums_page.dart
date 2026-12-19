@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'export_print.dart';
 import 'lab.dart';
 import 'memories.dart';
+import 'memory_book.dart';
 import 'negative_strip.dart' show editName;
 import 'language.dart';
 import 'print_viewer.dart';
@@ -406,6 +407,20 @@ class _AlbumPageState extends State<_AlbumPage> {
               : widget.album.title,
         ),
         actions: [
+          if (!_selecting)
+            TextButton.icon(
+              label: Text(tr('สมุดภาพ', 'Book')),
+              icon: const Icon(Icons.menu_book_outlined),
+              onPressed: () async {
+                await Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        MemoryBook(lab: widget.lab, album: widget.album),
+                  ),
+                );
+                if (mounted) _refresh();
+              },
+            ),
           if (!_selecting && widget.album.count > 0)
             IconButton(
               onPressed: () => setState(() => _selecting = true),

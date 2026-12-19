@@ -10,6 +10,7 @@ import 'lab.dart';
 import 'transfer_page.dart';
 import 'language.dart';
 import 'print_back.dart';
+import 'print_shop.dart';
 
 /// Only reads through LocalLab, including when launched from an album.
 class PrintViewer extends StatefulWidget {
@@ -538,6 +539,21 @@ class _PrintViewerState extends State<PrintViewer> {
                   label: Text(tr('อัดเพิ่ม', 'Reprint')),
                 ),
             ],
+          ),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.local_printshop_outlined),
+            label: Text(
+              tr('ร้านอัดรูป · 4×6 และโปสการ์ด', 'Print shop · 4×6 & postcard'),
+            ),
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (_) => PrintShop(
+                  png: _pixels!,
+                  note: _print.note,
+                  design: _design,
+                ),
+              ),
+            ),
           ),
           const Divider(),
           Wrap(

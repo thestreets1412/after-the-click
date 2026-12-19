@@ -1,6 +1,6 @@
 part of 'lab.dart';
 
-// Stable column order for archive version 2, independent of SQLite migrations.
+// Stable column order for archive version 3, independent of SQLite migrations.
 // Pairing secrets and device-local delivery receipts never leave this device.
 const _columns = {
   'rolls': 'id,state,submitted_us,ready_us,label,open_at_us,letter',
@@ -11,6 +11,8 @@ const _columns = {
   'operations': 'id,kind,target,phase,manifest',
   'prints':
       'id,frame_id,render_id,envelope_id,album_id,note,design,origin,op_id',
+  'book_pages': 'album_id,page_no,layout,caption',
+  'book_slots': 'album_id,page_no,position,print_id',
   'supplies': 'singleton,stock,bag,slots,last_day',
 };
 const _metadataLimit = 64 * 1024 * 1024;
@@ -58,7 +60,7 @@ extension LibraryBackup on LocalLab {
 
   Future<void> createBackup(File destination, String password) =>
       _withSnapshot((snapshot) async {
-        final metadata = <String, Object>{'version': 2};
+        final metadata = <String, Object>{'version': 3};
         for (final table in _columns.entries) {
           final rows = await _rows(
             'SELECT ${table.value} FROM ${table.key} ORDER BY rowid',
@@ -121,7 +123,11 @@ extension LibraryBackup on LocalLab {
         for (final row in data['albums'] as List) {
           (row as List).add(0);
         }
-      } else if (data['version'] != 2) {
+      }
+      if (data['version'] == 1 || data['version'] == 2) {
+        data['book_pages'] = [];
+        data['book_slots'] = [];
+      } else if (data['version'] != 3) {
         throw const FormatException('Unsupported backup');
       }
       List<List<dynamic>> rows(String table) =>
@@ -223,6 +229,7 @@ extension LibraryBackup on LocalLab {
     if ((await _rows('PRAGMA foreign_key_check')).isNotEmpty) {
       throw const FormatException('Broken backup references');
     }
+    await _validateBooks();
     for (final row in await _rows('SELECT id FROM rolls')) {
       await _load(row.read<String>('id')); // Validate counts and timestamps.
     }

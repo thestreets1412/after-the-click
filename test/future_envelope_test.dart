@@ -6,25 +6,35 @@ import 'package:image/image.dart' as img;
 import 'package:sqlite3/sqlite3.dart';
 
 void main() {
-  test('M7 database retains rolls and albums on upgrade to M8', () async {
-    final root = await Directory.systemTemp.createTemp('m7-db-');
-    addTearDown(() => root.delete(recursive: true));
-    final old = await LocalLab.open(root);
-    final album = await old.createAlbum('Home');
-    final roll = await old.startRoll();
-    await old.close();
-    final db = sqlite3.open('${root.path}/lab.sqlite');
-    db.execute(
-      'ALTER TABLE rolls DROP COLUMN open_at_us; ALTER TABLE rolls DROP COLUMN letter; ALTER TABLE albums DROP COLUMN memory_excluded;',
+  for (final version in [4, 5]) {
+    test(
+      'Database v$version retains rolls and albums on upgrade to M10',
+      () async {
+        final root = await Directory.systemTemp.createTemp('m7-db-');
+        addTearDown(() => root.delete(recursive: true));
+        final old = await LocalLab.open(root);
+        final album = await old.createAlbum('Home');
+        await old.setAlbumExcluded(album, true);
+        final roll = await old.startRoll();
+        await old.close();
+        final db = sqlite3.open('${root.path}/lab.sqlite');
+        db.execute('DROP TABLE book_slots; DROP TABLE book_pages;');
+        if (version == 4) {
+          db.execute(
+            'ALTER TABLE rolls DROP COLUMN open_at_us; ALTER TABLE rolls DROP COLUMN letter; ALTER TABLE albums DROP COLUMN memory_excluded;',
+          );
+        }
+        db.userVersion = version;
+        db.close();
+        final lab = await LocalLab.open(root);
+        addTearDown(lab.close);
+        expect((await lab.roll(roll.id)).openAtUtc, isNull);
+        expect((await lab.albums()).single.id, album);
+        expect(await lab.excludedAlbums(), version == 4 ? isEmpty : {album});
+        expect(await lab.bookPages(album), isEmpty);
+      },
     );
-    db.userVersion = 4;
-    db.close();
-    final lab = await LocalLab.open(root);
-    addTearDown(lab.close);
-    expect((await lab.roll(roll.id)).openAtUtc, isNull);
-    expect((await lab.albums()).single.id, album);
-    expect(await lab.excludedAlbums(), isEmpty);
-  });
+  }
 
   test('Scheduled photos and letter stay private through restart and encrypted restore', () async {
     final root = await Directory.systemTemp.createTemp('m8-schedule-');

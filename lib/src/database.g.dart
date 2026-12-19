@@ -4038,6 +4038,649 @@ class TransfersCompanion extends UpdateCompanion<Transfer> {
   }
 }
 
+class BookPages extends Table with TableInfo<BookPages, BookPage> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  BookPages(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _albumIdMeta = const VerificationMeta(
+    'albumId',
+  );
+  late final GeneratedColumn<String> albumId = GeneratedColumn<String>(
+    'album_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL REFERENCES albums(id) ON DELETE CASCADE',
+  );
+  static const VerificationMeta _pageNoMeta = const VerificationMeta('pageNo');
+  late final GeneratedColumn<int> pageNo = GeneratedColumn<int>(
+    'page_no',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL CHECK (page_no >= 0)',
+  );
+  static const VerificationMeta _layoutMeta = const VerificationMeta('layout');
+  late final GeneratedColumn<String> layout = GeneratedColumn<String>(
+    'layout',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints:
+        'NOT NULL CHECK (layout IN (\'single\', \'pair\', \'trio\'))',
+  );
+  static const VerificationMeta _captionMeta = const VerificationMeta(
+    'caption',
+  );
+  late final GeneratedColumn<String> caption = GeneratedColumn<String>(
+    'caption',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [albumId, pageNo, layout, caption];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'book_pages';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BookPage> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('album_id')) {
+      context.handle(
+        _albumIdMeta,
+        albumId.isAcceptableOrUnknown(data['album_id']!, _albumIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_albumIdMeta);
+    }
+    if (data.containsKey('page_no')) {
+      context.handle(
+        _pageNoMeta,
+        pageNo.isAcceptableOrUnknown(data['page_no']!, _pageNoMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pageNoMeta);
+    }
+    if (data.containsKey('layout')) {
+      context.handle(
+        _layoutMeta,
+        layout.isAcceptableOrUnknown(data['layout']!, _layoutMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_layoutMeta);
+    }
+    if (data.containsKey('caption')) {
+      context.handle(
+        _captionMeta,
+        caption.isAcceptableOrUnknown(data['caption']!, _captionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_captionMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {albumId, pageNo};
+  @override
+  BookPage map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BookPage(
+      albumId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}album_id'],
+      )!,
+      pageNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}page_no'],
+      )!,
+      layout: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}layout'],
+      )!,
+      caption: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}caption'],
+      )!,
+    );
+  }
+
+  @override
+  BookPages createAlias(String alias) {
+    return BookPages(attachedDatabase, alias);
+  }
+
+  @override
+  List<String> get customConstraints => const [
+    'PRIMARY KEY (album_id, page_no)',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class BookPage extends DataClass implements Insertable<BookPage> {
+  final String albumId;
+  final int pageNo;
+  final String layout;
+  final String caption;
+  const BookPage({
+    required this.albumId,
+    required this.pageNo,
+    required this.layout,
+    required this.caption,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['album_id'] = Variable<String>(albumId);
+    map['page_no'] = Variable<int>(pageNo);
+    map['layout'] = Variable<String>(layout);
+    map['caption'] = Variable<String>(caption);
+    return map;
+  }
+
+  BookPagesCompanion toCompanion(bool nullToAbsent) {
+    return BookPagesCompanion(
+      albumId: Value(albumId),
+      pageNo: Value(pageNo),
+      layout: Value(layout),
+      caption: Value(caption),
+    );
+  }
+
+  factory BookPage.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BookPage(
+      albumId: serializer.fromJson<String>(json['album_id']),
+      pageNo: serializer.fromJson<int>(json['page_no']),
+      layout: serializer.fromJson<String>(json['layout']),
+      caption: serializer.fromJson<String>(json['caption']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'album_id': serializer.toJson<String>(albumId),
+      'page_no': serializer.toJson<int>(pageNo),
+      'layout': serializer.toJson<String>(layout),
+      'caption': serializer.toJson<String>(caption),
+    };
+  }
+
+  BookPage copyWith({
+    String? albumId,
+    int? pageNo,
+    String? layout,
+    String? caption,
+  }) => BookPage(
+    albumId: albumId ?? this.albumId,
+    pageNo: pageNo ?? this.pageNo,
+    layout: layout ?? this.layout,
+    caption: caption ?? this.caption,
+  );
+  BookPage copyWithCompanion(BookPagesCompanion data) {
+    return BookPage(
+      albumId: data.albumId.present ? data.albumId.value : this.albumId,
+      pageNo: data.pageNo.present ? data.pageNo.value : this.pageNo,
+      layout: data.layout.present ? data.layout.value : this.layout,
+      caption: data.caption.present ? data.caption.value : this.caption,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BookPage(')
+          ..write('albumId: $albumId, ')
+          ..write('pageNo: $pageNo, ')
+          ..write('layout: $layout, ')
+          ..write('caption: $caption')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(albumId, pageNo, layout, caption);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BookPage &&
+          other.albumId == this.albumId &&
+          other.pageNo == this.pageNo &&
+          other.layout == this.layout &&
+          other.caption == this.caption);
+}
+
+class BookPagesCompanion extends UpdateCompanion<BookPage> {
+  final Value<String> albumId;
+  final Value<int> pageNo;
+  final Value<String> layout;
+  final Value<String> caption;
+  final Value<int> rowid;
+  const BookPagesCompanion({
+    this.albumId = const Value.absent(),
+    this.pageNo = const Value.absent(),
+    this.layout = const Value.absent(),
+    this.caption = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BookPagesCompanion.insert({
+    required String albumId,
+    required int pageNo,
+    required String layout,
+    required String caption,
+    this.rowid = const Value.absent(),
+  }) : albumId = Value(albumId),
+       pageNo = Value(pageNo),
+       layout = Value(layout),
+       caption = Value(caption);
+  static Insertable<BookPage> custom({
+    Expression<String>? albumId,
+    Expression<int>? pageNo,
+    Expression<String>? layout,
+    Expression<String>? caption,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (albumId != null) 'album_id': albumId,
+      if (pageNo != null) 'page_no': pageNo,
+      if (layout != null) 'layout': layout,
+      if (caption != null) 'caption': caption,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BookPagesCompanion copyWith({
+    Value<String>? albumId,
+    Value<int>? pageNo,
+    Value<String>? layout,
+    Value<String>? caption,
+    Value<int>? rowid,
+  }) {
+    return BookPagesCompanion(
+      albumId: albumId ?? this.albumId,
+      pageNo: pageNo ?? this.pageNo,
+      layout: layout ?? this.layout,
+      caption: caption ?? this.caption,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (albumId.present) {
+      map['album_id'] = Variable<String>(albumId.value);
+    }
+    if (pageNo.present) {
+      map['page_no'] = Variable<int>(pageNo.value);
+    }
+    if (layout.present) {
+      map['layout'] = Variable<String>(layout.value);
+    }
+    if (caption.present) {
+      map['caption'] = Variable<String>(caption.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BookPagesCompanion(')
+          ..write('albumId: $albumId, ')
+          ..write('pageNo: $pageNo, ')
+          ..write('layout: $layout, ')
+          ..write('caption: $caption, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class BookSlots extends Table with TableInfo<BookSlots, BookSlot> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  BookSlots(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _albumIdMeta = const VerificationMeta(
+    'albumId',
+  );
+  late final GeneratedColumn<String> albumId = GeneratedColumn<String>(
+    'album_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _pageNoMeta = const VerificationMeta('pageNo');
+  late final GeneratedColumn<int> pageNo = GeneratedColumn<int>(
+    'page_no',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL CHECK (position BETWEEN 0 AND 2)',
+  );
+  static const VerificationMeta _printIdMeta = const VerificationMeta(
+    'printId',
+  );
+  late final GeneratedColumn<String> printId = GeneratedColumn<String>(
+    'print_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL REFERENCES prints(id) ON DELETE CASCADE',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [albumId, pageNo, position, printId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'book_slots';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BookSlot> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('album_id')) {
+      context.handle(
+        _albumIdMeta,
+        albumId.isAcceptableOrUnknown(data['album_id']!, _albumIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_albumIdMeta);
+    }
+    if (data.containsKey('page_no')) {
+      context.handle(
+        _pageNoMeta,
+        pageNo.isAcceptableOrUnknown(data['page_no']!, _pageNoMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pageNoMeta);
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_positionMeta);
+    }
+    if (data.containsKey('print_id')) {
+      context.handle(
+        _printIdMeta,
+        printId.isAcceptableOrUnknown(data['print_id']!, _printIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_printIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {albumId, pageNo, position};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {albumId, pageNo, printId},
+  ];
+  @override
+  BookSlot map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BookSlot(
+      albumId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}album_id'],
+      )!,
+      pageNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}page_no'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+      printId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}print_id'],
+      )!,
+    );
+  }
+
+  @override
+  BookSlots createAlias(String alias) {
+    return BookSlots(attachedDatabase, alias);
+  }
+
+  @override
+  List<String> get customConstraints => const [
+    'PRIMARY KEY (album_id, page_no, position)',
+    'UNIQUE (album_id, page_no, print_id)',
+    'FOREIGN KEY (album_id, page_no) REFERENCES book_pages(album_id, page_no) ON DELETE CASCADE',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class BookSlot extends DataClass implements Insertable<BookSlot> {
+  final String albumId;
+  final int pageNo;
+  final int position;
+  final String printId;
+  const BookSlot({
+    required this.albumId,
+    required this.pageNo,
+    required this.position,
+    required this.printId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['album_id'] = Variable<String>(albumId);
+    map['page_no'] = Variable<int>(pageNo);
+    map['position'] = Variable<int>(position);
+    map['print_id'] = Variable<String>(printId);
+    return map;
+  }
+
+  BookSlotsCompanion toCompanion(bool nullToAbsent) {
+    return BookSlotsCompanion(
+      albumId: Value(albumId),
+      pageNo: Value(pageNo),
+      position: Value(position),
+      printId: Value(printId),
+    );
+  }
+
+  factory BookSlot.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BookSlot(
+      albumId: serializer.fromJson<String>(json['album_id']),
+      pageNo: serializer.fromJson<int>(json['page_no']),
+      position: serializer.fromJson<int>(json['position']),
+      printId: serializer.fromJson<String>(json['print_id']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'album_id': serializer.toJson<String>(albumId),
+      'page_no': serializer.toJson<int>(pageNo),
+      'position': serializer.toJson<int>(position),
+      'print_id': serializer.toJson<String>(printId),
+    };
+  }
+
+  BookSlot copyWith({
+    String? albumId,
+    int? pageNo,
+    int? position,
+    String? printId,
+  }) => BookSlot(
+    albumId: albumId ?? this.albumId,
+    pageNo: pageNo ?? this.pageNo,
+    position: position ?? this.position,
+    printId: printId ?? this.printId,
+  );
+  BookSlot copyWithCompanion(BookSlotsCompanion data) {
+    return BookSlot(
+      albumId: data.albumId.present ? data.albumId.value : this.albumId,
+      pageNo: data.pageNo.present ? data.pageNo.value : this.pageNo,
+      position: data.position.present ? data.position.value : this.position,
+      printId: data.printId.present ? data.printId.value : this.printId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BookSlot(')
+          ..write('albumId: $albumId, ')
+          ..write('pageNo: $pageNo, ')
+          ..write('position: $position, ')
+          ..write('printId: $printId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(albumId, pageNo, position, printId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BookSlot &&
+          other.albumId == this.albumId &&
+          other.pageNo == this.pageNo &&
+          other.position == this.position &&
+          other.printId == this.printId);
+}
+
+class BookSlotsCompanion extends UpdateCompanion<BookSlot> {
+  final Value<String> albumId;
+  final Value<int> pageNo;
+  final Value<int> position;
+  final Value<String> printId;
+  final Value<int> rowid;
+  const BookSlotsCompanion({
+    this.albumId = const Value.absent(),
+    this.pageNo = const Value.absent(),
+    this.position = const Value.absent(),
+    this.printId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BookSlotsCompanion.insert({
+    required String albumId,
+    required int pageNo,
+    required int position,
+    required String printId,
+    this.rowid = const Value.absent(),
+  }) : albumId = Value(albumId),
+       pageNo = Value(pageNo),
+       position = Value(position),
+       printId = Value(printId);
+  static Insertable<BookSlot> custom({
+    Expression<String>? albumId,
+    Expression<int>? pageNo,
+    Expression<int>? position,
+    Expression<String>? printId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (albumId != null) 'album_id': albumId,
+      if (pageNo != null) 'page_no': pageNo,
+      if (position != null) 'position': position,
+      if (printId != null) 'print_id': printId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BookSlotsCompanion copyWith({
+    Value<String>? albumId,
+    Value<int>? pageNo,
+    Value<int>? position,
+    Value<String>? printId,
+    Value<int>? rowid,
+  }) {
+    return BookSlotsCompanion(
+      albumId: albumId ?? this.albumId,
+      pageNo: pageNo ?? this.pageNo,
+      position: position ?? this.position,
+      printId: printId ?? this.printId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (albumId.present) {
+      map['album_id'] = Variable<String>(albumId.value);
+    }
+    if (pageNo.present) {
+      map['page_no'] = Variable<int>(pageNo.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
+    if (printId.present) {
+      map['print_id'] = Variable<String>(printId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BookSlotsCompanion(')
+          ..write('albumId: $albumId, ')
+          ..write('pageNo: $pageNo, ')
+          ..write('position: $position, ')
+          ..write('printId: $printId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$LabDatabase extends GeneratedDatabase {
   _$LabDatabase(QueryExecutor e) : super(e);
   $LabDatabaseManager get managers => $LabDatabaseManager(this);
@@ -4069,6 +4712,12 @@ abstract class _$LabDatabase extends GeneratedDatabase {
     'outgoing_item',
     'CREATE UNIQUE INDEX outgoing_item ON transfers (item) WHERE phase = \'sending\'',
   );
+  late final BookPages bookPages = BookPages(this);
+  late final BookSlots bookSlots = BookSlots(this);
+  late final Index slotsByPrint = Index(
+    'slots_by_print',
+    'CREATE INDEX slots_by_print ON book_slots (print_id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4090,7 +4739,34 @@ abstract class _$LabDatabase extends GeneratedDatabase {
     transferKeys,
     transfers,
     outgoingItem,
+    bookPages,
+    bookSlots,
+    slotsByPrint,
   ];
+  @override
+  StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'albums',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('book_pages', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'prints',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('book_slots', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'book_pages',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('book_slots', kind: UpdateKind.delete)],
+    ),
+  ]);
 }
 
 typedef $RollsCreateCompanionBuilder = RollsCompanion Function({
@@ -5891,6 +6567,25 @@ final class $AlbumsReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<BookPages, List<BookPage>> _bookPagesRefsTable(
+    _$LabDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.bookPages,
+    aliasName: 'albums__id__book_pages__album_id',
+  );
+
+  $BookPagesProcessedTableManager get bookPagesRefs {
+    final manager = $BookPagesTableManager(
+      $_db,
+      $_db.bookPages,
+    ).filter((f) => f.albumId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_bookPagesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $AlbumsFilterComposer extends Composer<_$LabDatabase, Albums> {
@@ -5942,6 +6637,31 @@ class $AlbumsFilterComposer extends Composer<_$LabDatabase, Albums> {
           }) => $PrintsFilterComposer(
             $db: $db,
             $table: $db.prints,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> bookPagesRefs(
+    Expression<bool> Function($BookPagesFilterComposer f) f,
+  ) {
+    final $BookPagesFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.bookPages,
+      getReferencedColumn: (t) => t.albumId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $BookPagesFilterComposer(
+            $db: $db,
+            $table: $db.bookPages,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -6035,6 +6755,31 @@ class $AlbumsAnnotationComposer extends Composer<_$LabDatabase, Albums> {
     );
     return f(composer);
   }
+
+  Expression<T> bookPagesRefs<T extends Object>(
+    Expression<T> Function($BookPagesAnnotationComposer a) f,
+  ) {
+    final $BookPagesAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.bookPages,
+      getReferencedColumn: (t) => t.albumId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $BookPagesAnnotationComposer(
+            $db: $db,
+            $table: $db.bookPages,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $AlbumsTableManager
@@ -6050,7 +6795,7 @@ class $AlbumsTableManager
           $AlbumsUpdateCompanionBuilder,
           (Album, $AlbumsReferences),
           Album,
-          PrefetchHooks Function({bool printsRefs})
+          PrefetchHooks Function({bool printsRefs, bool bookPagesRefs})
         > {
   $AlbumsTableManager(_$LabDatabase db, Albums table)
     : super(
@@ -6103,10 +6848,13 @@ class $AlbumsTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({printsRefs = false}) {
+          prefetchHooksCallback: ({printsRefs = false, bookPagesRefs = false}) {
             return PrefetchHooks(
               db: db,
-              explicitlyWatchedTables: [if (printsRefs) db.prints],
+              explicitlyWatchedTables: [
+                if (printsRefs) db.prints,
+                if (bookPagesRefs) db.bookPages,
+              ],
               addJoins: null,
               getPrefetchedDataCallback: (items) async {
                 return [
@@ -6121,6 +6869,23 @@ class $AlbumsTableManager
                       referencedTable: $AlbumsReferences._printsRefsTable(db),
                       managerFromTypedResult: (p0) =>
                           $AlbumsReferences(db, table, p0).printsRefs,
+                      currentColumn: 'id',
+                      referencedColumn: 'album_id',
+                      typedResults: items,
+                    ),
+                  if (bookPagesRefs)
+                    await $_getPrefetchedDataByColumns<
+                      Album,
+                      Albums,
+                      BookPage,
+                      BookPages
+                    >(
+                      currentTable: table,
+                      referencedTable: $AlbumsReferences._bookPagesRefsTable(
+                        db,
+                      ),
+                      managerFromTypedResult: (p0) =>
+                          $AlbumsReferences(db, table, p0).bookPagesRefs,
                       currentColumn: 'id',
                       referencedColumn: 'album_id',
                       typedResults: items,
@@ -6145,7 +6910,7 @@ typedef $AlbumsProcessedTableManager =
       $AlbumsUpdateCompanionBuilder,
       (Album, $AlbumsReferences),
       Album,
-      PrefetchHooks Function({bool printsRefs})
+      PrefetchHooks Function({bool printsRefs, bool bookPagesRefs})
     >;
 typedef $OperationsCreateCompanionBuilder = OperationsCompanion Function({
   required String id,
@@ -6539,6 +7304,25 @@ final class $PrintsReferences
       manager.$state.copyWith(prefetchedData: [item]),
     );
   }
+
+  static MultiTypedResultKey<BookSlots, List<BookSlot>> _bookSlotsRefsTable(
+    _$LabDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.bookSlots,
+    aliasName: 'prints__id__book_slots__print_id',
+  );
+
+  $BookSlotsProcessedTableManager get bookSlotsRefs {
+    final manager = $BookSlotsTableManager(
+      $_db,
+      $_db.bookSlots,
+    ).filter((f) => f.printId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_bookSlotsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $PrintsFilterComposer extends Composer<_$LabDatabase, Prints> {
@@ -6659,6 +7443,31 @@ class $PrintsFilterComposer extends Composer<_$LabDatabase, Prints> {
           ),
     );
     return composer;
+  }
+
+  Expression<bool> bookSlotsRefs(
+    Expression<bool> Function($BookSlotsFilterComposer f) f,
+  ) {
+    final $BookSlotsFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.bookSlots,
+      getReferencedColumn: (t) => t.printId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $BookSlotsFilterComposer(
+            $db: $db,
+            $table: $db.bookSlots,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
   }
 }
 
@@ -6894,6 +7703,31 @@ class $PrintsAnnotationComposer extends Composer<_$LabDatabase, Prints> {
     );
     return composer;
   }
+
+  Expression<T> bookSlotsRefs<T extends Object>(
+    Expression<T> Function($BookSlotsAnnotationComposer a) f,
+  ) {
+    final $BookSlotsAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.bookSlots,
+      getReferencedColumn: (t) => t.printId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $BookSlotsAnnotationComposer(
+            $db: $db,
+            $table: $db.bookSlots,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $PrintsTableManager
@@ -6914,6 +7748,7 @@ class $PrintsTableManager
             bool renderId,
             bool albumId,
             bool opId,
+            bool bookSlotsRefs,
           })
         > {
   $PrintsTableManager(_$LabDatabase db, Prints table)
@@ -6989,10 +7824,11 @@ class $PrintsTableManager
                 renderId = false,
                 albumId = false,
                 opId = false,
+                bookSlotsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
-                  explicitlyWatchedTables: [],
+                  explicitlyWatchedTables: [if (bookSlotsRefs) db.bookSlots],
                   addJoins:
                       <
                         T extends TableManagerState<
@@ -7059,7 +7895,24 @@ class $PrintsTableManager
                         return state;
                       },
                   getPrefetchedDataCallback: (items) async {
-                    return [];
+                    return [
+                      if (bookSlotsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Print,
+                          Prints,
+                          BookSlot,
+                          BookSlots
+                        >(
+                          currentTable: table,
+                          referencedTable: $PrintsReferences
+                              ._bookSlotsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $PrintsReferences(db, table, p0).bookSlotsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'print_id',
+                          typedResults: items,
+                        ),
+                    ];
                   },
                 );
               },
@@ -7084,6 +7937,7 @@ typedef $PrintsProcessedTableManager =
         bool renderId,
         bool albumId,
         bool opId,
+        bool bookSlotsRefs,
       })
     >;
 typedef $CleanupCreateCompanionBuilder = CleanupCompanion Function({
@@ -7858,6 +8712,586 @@ typedef $TransfersProcessedTableManager =
       Transfer,
       PrefetchHooks Function()
     >;
+typedef $BookPagesCreateCompanionBuilder = BookPagesCompanion Function({
+  required String albumId,
+  required int pageNo,
+  required String layout,
+  required String caption,
+  Value<int> rowid,
+});
+typedef $BookPagesUpdateCompanionBuilder = BookPagesCompanion Function({
+  Value<String> albumId,
+  Value<int> pageNo,
+  Value<String> layout,
+  Value<String> caption,
+  Value<int> rowid,
+});
+
+final class $BookPagesReferences
+    extends BaseReferences<_$LabDatabase, BookPages, BookPage> {
+  $BookPagesReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static Albums _albumIdTable(_$LabDatabase db) =>
+      db.albums.createAlias('book_pages__album_id__albums__id');
+
+  $AlbumsProcessedTableManager get albumId {
+    final $_column = $_itemColumn<String>('album_id')!;
+
+    final manager = $AlbumsTableManager(
+      $_db,
+      $_db.albums,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_albumIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $BookPagesFilterComposer extends Composer<_$LabDatabase, BookPages> {
+  $BookPagesFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get pageNo => $composableBuilder(
+    column: $table.pageNo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get layout => $composableBuilder(
+    column: $table.layout,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get caption => $composableBuilder(
+    column: $table.caption,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $AlbumsFilterComposer get albumId {
+    final $AlbumsFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.albumId,
+      referencedTable: $db.albums,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $AlbumsFilterComposer(
+            $db: $db,
+            $table: $db.albums,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $BookPagesOrderingComposer extends Composer<_$LabDatabase, BookPages> {
+  $BookPagesOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get pageNo => $composableBuilder(
+    column: $table.pageNo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get layout => $composableBuilder(
+    column: $table.layout,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get caption => $composableBuilder(
+    column: $table.caption,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $AlbumsOrderingComposer get albumId {
+    final $AlbumsOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.albumId,
+      referencedTable: $db.albums,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $AlbumsOrderingComposer(
+            $db: $db,
+            $table: $db.albums,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $BookPagesAnnotationComposer extends Composer<_$LabDatabase, BookPages> {
+  $BookPagesAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get pageNo =>
+      $composableBuilder(column: $table.pageNo, builder: (column) => column);
+
+  GeneratedColumn<String> get layout =>
+      $composableBuilder(column: $table.layout, builder: (column) => column);
+
+  GeneratedColumn<String> get caption =>
+      $composableBuilder(column: $table.caption, builder: (column) => column);
+
+  $AlbumsAnnotationComposer get albumId {
+    final $AlbumsAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.albumId,
+      referencedTable: $db.albums,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $AlbumsAnnotationComposer(
+            $db: $db,
+            $table: $db.albums,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $BookPagesTableManager
+    extends
+        RootTableManager<
+          _$LabDatabase,
+          BookPages,
+          BookPage,
+          $BookPagesFilterComposer,
+          $BookPagesOrderingComposer,
+          $BookPagesAnnotationComposer,
+          $BookPagesCreateCompanionBuilder,
+          $BookPagesUpdateCompanionBuilder,
+          (BookPage, $BookPagesReferences),
+          BookPage,
+          PrefetchHooks Function({bool albumId})
+        > {
+  $BookPagesTableManager(_$LabDatabase db, BookPages table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $BookPagesFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $BookPagesOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $BookPagesAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> albumId = const Value.absent(),
+                Value<int> pageNo = const Value.absent(),
+                Value<String> layout = const Value.absent(),
+                Value<String> caption = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BookPagesCompanion(
+                albumId: albumId,
+                pageNo: pageNo,
+                layout: layout,
+                caption: caption,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String albumId,
+                required int pageNo,
+                required String layout,
+                required String caption,
+                Value<int> rowid = const Value.absent(),
+              }) => BookPagesCompanion.insert(
+                albumId: albumId,
+                pageNo: pageNo,
+                layout: layout,
+                caption: caption,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<BookPages, BookPage>(table),
+                  $BookPagesReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({albumId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (albumId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.albumId,
+                        referencedTable: $BookPagesReferences._albumIdTable(db),
+                        referencedColumn: $BookPagesReferences
+                            ._albumIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $BookPagesProcessedTableManager =
+    ProcessedTableManager<
+      _$LabDatabase,
+      BookPages,
+      BookPage,
+      $BookPagesFilterComposer,
+      $BookPagesOrderingComposer,
+      $BookPagesAnnotationComposer,
+      $BookPagesCreateCompanionBuilder,
+      $BookPagesUpdateCompanionBuilder,
+      (BookPage, $BookPagesReferences),
+      BookPage,
+      PrefetchHooks Function({bool albumId})
+    >;
+typedef $BookSlotsCreateCompanionBuilder = BookSlotsCompanion Function({
+  required String albumId,
+  required int pageNo,
+  required int position,
+  required String printId,
+  Value<int> rowid,
+});
+typedef $BookSlotsUpdateCompanionBuilder = BookSlotsCompanion Function({
+  Value<String> albumId,
+  Value<int> pageNo,
+  Value<int> position,
+  Value<String> printId,
+  Value<int> rowid,
+});
+
+final class $BookSlotsReferences
+    extends BaseReferences<_$LabDatabase, BookSlots, BookSlot> {
+  $BookSlotsReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static Prints _printIdTable(_$LabDatabase db) =>
+      db.prints.createAlias('book_slots__print_id__prints__id');
+
+  $PrintsProcessedTableManager get printId {
+    final $_column = $_itemColumn<String>('print_id')!;
+
+    final manager = $PrintsTableManager(
+      $_db,
+      $_db.prints,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_printIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $BookSlotsFilterComposer extends Composer<_$LabDatabase, BookSlots> {
+  $BookSlotsFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get albumId => $composableBuilder(
+    column: $table.albumId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get pageNo => $composableBuilder(
+    column: $table.pageNo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $PrintsFilterComposer get printId {
+    final $PrintsFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.printId,
+      referencedTable: $db.prints,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $PrintsFilterComposer(
+            $db: $db,
+            $table: $db.prints,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $BookSlotsOrderingComposer extends Composer<_$LabDatabase, BookSlots> {
+  $BookSlotsOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get albumId => $composableBuilder(
+    column: $table.albumId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get pageNo => $composableBuilder(
+    column: $table.pageNo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $PrintsOrderingComposer get printId {
+    final $PrintsOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.printId,
+      referencedTable: $db.prints,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $PrintsOrderingComposer(
+            $db: $db,
+            $table: $db.prints,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $BookSlotsAnnotationComposer extends Composer<_$LabDatabase, BookSlots> {
+  $BookSlotsAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get albumId =>
+      $composableBuilder(column: $table.albumId, builder: (column) => column);
+
+  GeneratedColumn<int> get pageNo =>
+      $composableBuilder(column: $table.pageNo, builder: (column) => column);
+
+  GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  $PrintsAnnotationComposer get printId {
+    final $PrintsAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.printId,
+      referencedTable: $db.prints,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $PrintsAnnotationComposer(
+            $db: $db,
+            $table: $db.prints,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $BookSlotsTableManager
+    extends
+        RootTableManager<
+          _$LabDatabase,
+          BookSlots,
+          BookSlot,
+          $BookSlotsFilterComposer,
+          $BookSlotsOrderingComposer,
+          $BookSlotsAnnotationComposer,
+          $BookSlotsCreateCompanionBuilder,
+          $BookSlotsUpdateCompanionBuilder,
+          (BookSlot, $BookSlotsReferences),
+          BookSlot,
+          PrefetchHooks Function({bool printId})
+        > {
+  $BookSlotsTableManager(_$LabDatabase db, BookSlots table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $BookSlotsFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $BookSlotsOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $BookSlotsAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> albumId = const Value.absent(),
+                Value<int> pageNo = const Value.absent(),
+                Value<int> position = const Value.absent(),
+                Value<String> printId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BookSlotsCompanion(
+                albumId: albumId,
+                pageNo: pageNo,
+                position: position,
+                printId: printId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String albumId,
+                required int pageNo,
+                required int position,
+                required String printId,
+                Value<int> rowid = const Value.absent(),
+              }) => BookSlotsCompanion.insert(
+                albumId: albumId,
+                pageNo: pageNo,
+                position: position,
+                printId: printId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<BookSlots, BookSlot>(table),
+                  $BookSlotsReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({printId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (printId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.printId,
+                        referencedTable: $BookSlotsReferences._printIdTable(db),
+                        referencedColumn: $BookSlotsReferences
+                            ._printIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $BookSlotsProcessedTableManager =
+    ProcessedTableManager<
+      _$LabDatabase,
+      BookSlots,
+      BookSlot,
+      $BookSlotsFilterComposer,
+      $BookSlotsOrderingComposer,
+      $BookSlotsAnnotationComposer,
+      $BookSlotsCreateCompanionBuilder,
+      $BookSlotsUpdateCompanionBuilder,
+      (BookSlot, $BookSlotsReferences),
+      BookSlot,
+      PrefetchHooks Function({bool printId})
+    >;
 
 class $LabDatabaseManager {
   final _$LabDatabase _db;
@@ -7880,4 +9314,8 @@ class $LabDatabaseManager {
       $TransferKeysTableManager(_db, _db.transferKeys);
   $TransfersTableManager get transfers =>
       $TransfersTableManager(_db, _db.transfers);
+  $BookPagesTableManager get bookPages =>
+      $BookPagesTableManager(_db, _db.bookPages);
+  $BookSlotsTableManager get bookSlots =>
+      $BookSlotsTableManager(_db, _db.bookSlots);
 }
