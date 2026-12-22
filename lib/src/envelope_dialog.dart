@@ -142,16 +142,28 @@ class _EnvelopeDialogState extends State<EnvelopeDialog> {
                   ),
           ),
           if (widget.allowSchedule) ...[
-            const Divider(height: 24),
+            const SizedBox(height: 12),
             SwitchListTile(
               key: const Key('schedule-envelope'),
-              title: Text(tr('นัดวันเปิดซอง', 'Open on a future date')),
-              contentPadding: EdgeInsets.zero,
+              title: Text(
+                tr('นัดวันเปิดซอง', 'Open on a future date'),
+                style: const TextStyle(
+                  fontFamily: 'Pridi',
+                  fontSize: 16,
+                  color: Color(0xff36534a),
+                ),
+              ),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+              tileColor: const Color(0xfff5e8cd),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
               value: _scheduled,
               onChanged: _toggle,
             ),
           ],
           if (_scheduled && local != null) ...[
+            const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 4,

@@ -4681,6 +4681,651 @@ class BookSlotsCompanion extends UpdateCompanion<BookSlot> {
   }
 }
 
+class CameraCabinet extends Table
+    with TableInfo<CameraCabinet, CameraCabinetData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  CameraCabinet(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _singletonMeta = const VerificationMeta(
+    'singleton',
+  );
+  late final GeneratedColumn<int> singleton = GeneratedColumn<int>(
+    'singleton',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL PRIMARY KEY CHECK (singleton = 1)',
+  );
+  static const VerificationMeta _unlockedMeta = const VerificationMeta(
+    'unlocked',
+  );
+  late final GeneratedColumn<int> unlocked = GeneratedColumn<int>(
+    'unlocked',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL CHECK (unlocked IN (0, 1))',
+  );
+  static const VerificationMeta _pocket90Meta = const VerificationMeta(
+    'pocket90',
+  );
+  late final GeneratedColumn<int> pocket90 = GeneratedColumn<int>(
+    'pocket90',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints:
+        'NOT NULL CHECK (pocket90 IN (0, 1) AND pocket90 <= unlocked)',
+  );
+  static const VerificationMeta _nextBangkokMeta = const VerificationMeta(
+    'nextBangkok',
+  );
+  late final GeneratedColumn<int> nextBangkok = GeneratedColumn<int>(
+    'next_bangkok',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints:
+        'NOT NULL CHECK (next_bangkok IN (0, 1) AND next_bangkok <= unlocked)',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    singleton,
+    unlocked,
+    pocket90,
+    nextBangkok,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'camera_cabinet';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CameraCabinetData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('singleton')) {
+      context.handle(
+        _singletonMeta,
+        singleton.isAcceptableOrUnknown(data['singleton']!, _singletonMeta),
+      );
+    }
+    if (data.containsKey('unlocked')) {
+      context.handle(
+        _unlockedMeta,
+        unlocked.isAcceptableOrUnknown(data['unlocked']!, _unlockedMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_unlockedMeta);
+    }
+    if (data.containsKey('pocket90')) {
+      context.handle(
+        _pocket90Meta,
+        pocket90.isAcceptableOrUnknown(data['pocket90']!, _pocket90Meta),
+      );
+    } else if (isInserting) {
+      context.missing(_pocket90Meta);
+    }
+    if (data.containsKey('next_bangkok')) {
+      context.handle(
+        _nextBangkokMeta,
+        nextBangkok.isAcceptableOrUnknown(
+          data['next_bangkok']!,
+          _nextBangkokMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_nextBangkokMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {singleton};
+  @override
+  CameraCabinetData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CameraCabinetData(
+      singleton: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}singleton'],
+      )!,
+      unlocked: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}unlocked'],
+      )!,
+      pocket90: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}pocket90'],
+      )!,
+      nextBangkok: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}next_bangkok'],
+      )!,
+    );
+  }
+
+  @override
+  CameraCabinet createAlias(String alias) {
+    return CameraCabinet(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class CameraCabinetData extends DataClass
+    implements Insertable<CameraCabinetData> {
+  final int singleton;
+  final int unlocked;
+  final int pocket90;
+  final int nextBangkok;
+  const CameraCabinetData({
+    required this.singleton,
+    required this.unlocked,
+    required this.pocket90,
+    required this.nextBangkok,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['singleton'] = Variable<int>(singleton);
+    map['unlocked'] = Variable<int>(unlocked);
+    map['pocket90'] = Variable<int>(pocket90);
+    map['next_bangkok'] = Variable<int>(nextBangkok);
+    return map;
+  }
+
+  CameraCabinetCompanion toCompanion(bool nullToAbsent) {
+    return CameraCabinetCompanion(
+      singleton: Value(singleton),
+      unlocked: Value(unlocked),
+      pocket90: Value(pocket90),
+      nextBangkok: Value(nextBangkok),
+    );
+  }
+
+  factory CameraCabinetData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CameraCabinetData(
+      singleton: serializer.fromJson<int>(json['singleton']),
+      unlocked: serializer.fromJson<int>(json['unlocked']),
+      pocket90: serializer.fromJson<int>(json['pocket90']),
+      nextBangkok: serializer.fromJson<int>(json['next_bangkok']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'singleton': serializer.toJson<int>(singleton),
+      'unlocked': serializer.toJson<int>(unlocked),
+      'pocket90': serializer.toJson<int>(pocket90),
+      'next_bangkok': serializer.toJson<int>(nextBangkok),
+    };
+  }
+
+  CameraCabinetData copyWith({
+    int? singleton,
+    int? unlocked,
+    int? pocket90,
+    int? nextBangkok,
+  }) => CameraCabinetData(
+    singleton: singleton ?? this.singleton,
+    unlocked: unlocked ?? this.unlocked,
+    pocket90: pocket90 ?? this.pocket90,
+    nextBangkok: nextBangkok ?? this.nextBangkok,
+  );
+  CameraCabinetData copyWithCompanion(CameraCabinetCompanion data) {
+    return CameraCabinetData(
+      singleton: data.singleton.present ? data.singleton.value : this.singleton,
+      unlocked: data.unlocked.present ? data.unlocked.value : this.unlocked,
+      pocket90: data.pocket90.present ? data.pocket90.value : this.pocket90,
+      nextBangkok: data.nextBangkok.present
+          ? data.nextBangkok.value
+          : this.nextBangkok,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CameraCabinetData(')
+          ..write('singleton: $singleton, ')
+          ..write('unlocked: $unlocked, ')
+          ..write('pocket90: $pocket90, ')
+          ..write('nextBangkok: $nextBangkok')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(singleton, unlocked, pocket90, nextBangkok);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CameraCabinetData &&
+          other.singleton == this.singleton &&
+          other.unlocked == this.unlocked &&
+          other.pocket90 == this.pocket90 &&
+          other.nextBangkok == this.nextBangkok);
+}
+
+class CameraCabinetCompanion extends UpdateCompanion<CameraCabinetData> {
+  final Value<int> singleton;
+  final Value<int> unlocked;
+  final Value<int> pocket90;
+  final Value<int> nextBangkok;
+  const CameraCabinetCompanion({
+    this.singleton = const Value.absent(),
+    this.unlocked = const Value.absent(),
+    this.pocket90 = const Value.absent(),
+    this.nextBangkok = const Value.absent(),
+  });
+  CameraCabinetCompanion.insert({
+    this.singleton = const Value.absent(),
+    required int unlocked,
+    required int pocket90,
+    required int nextBangkok,
+  }) : unlocked = Value(unlocked),
+       pocket90 = Value(pocket90),
+       nextBangkok = Value(nextBangkok);
+  static Insertable<CameraCabinetData> custom({
+    Expression<int>? singleton,
+    Expression<int>? unlocked,
+    Expression<int>? pocket90,
+    Expression<int>? nextBangkok,
+  }) {
+    return RawValuesInsertable({
+      if (singleton != null) 'singleton': singleton,
+      if (unlocked != null) 'unlocked': unlocked,
+      if (pocket90 != null) 'pocket90': pocket90,
+      if (nextBangkok != null) 'next_bangkok': nextBangkok,
+    });
+  }
+
+  CameraCabinetCompanion copyWith({
+    Value<int>? singleton,
+    Value<int>? unlocked,
+    Value<int>? pocket90,
+    Value<int>? nextBangkok,
+  }) {
+    return CameraCabinetCompanion(
+      singleton: singleton ?? this.singleton,
+      unlocked: unlocked ?? this.unlocked,
+      pocket90: pocket90 ?? this.pocket90,
+      nextBangkok: nextBangkok ?? this.nextBangkok,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (singleton.present) {
+      map['singleton'] = Variable<int>(singleton.value);
+    }
+    if (unlocked.present) {
+      map['unlocked'] = Variable<int>(unlocked.value);
+    }
+    if (pocket90.present) {
+      map['pocket90'] = Variable<int>(pocket90.value);
+    }
+    if (nextBangkok.present) {
+      map['next_bangkok'] = Variable<int>(nextBangkok.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CameraCabinetCompanion(')
+          ..write('singleton: $singleton, ')
+          ..write('unlocked: $unlocked, ')
+          ..write('pocket90: $pocket90, ')
+          ..write('nextBangkok: $nextBangkok')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class BangkokRolls extends Table with TableInfo<BangkokRolls, BangkokRoll> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  BangkokRolls(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _rollIdMeta = const VerificationMeta('rollId');
+  late final GeneratedColumn<String> rollId = GeneratedColumn<String>(
+    'roll_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints:
+        'NOT NULL PRIMARY KEY REFERENCES rolls(id) ON DELETE CASCADE',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [rollId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'bangkok_rolls';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BangkokRoll> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('roll_id')) {
+      context.handle(
+        _rollIdMeta,
+        rollId.isAcceptableOrUnknown(data['roll_id']!, _rollIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_rollIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {rollId};
+  @override
+  BangkokRoll map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BangkokRoll(
+      rollId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}roll_id'],
+      )!,
+    );
+  }
+
+  @override
+  BangkokRolls createAlias(String alias) {
+    return BangkokRolls(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class BangkokRoll extends DataClass implements Insertable<BangkokRoll> {
+  final String rollId;
+  const BangkokRoll({required this.rollId});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['roll_id'] = Variable<String>(rollId);
+    return map;
+  }
+
+  BangkokRollsCompanion toCompanion(bool nullToAbsent) {
+    return BangkokRollsCompanion(rollId: Value(rollId));
+  }
+
+  factory BangkokRoll.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BangkokRoll(rollId: serializer.fromJson<String>(json['roll_id']));
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{'roll_id': serializer.toJson<String>(rollId)};
+  }
+
+  BangkokRoll copyWith({String? rollId}) =>
+      BangkokRoll(rollId: rollId ?? this.rollId);
+  BangkokRoll copyWithCompanion(BangkokRollsCompanion data) {
+    return BangkokRoll(
+      rollId: data.rollId.present ? data.rollId.value : this.rollId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BangkokRoll(')
+          ..write('rollId: $rollId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => rollId.hashCode;
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BangkokRoll && other.rollId == this.rollId);
+}
+
+class BangkokRollsCompanion extends UpdateCompanion<BangkokRoll> {
+  final Value<String> rollId;
+  final Value<int> rowid;
+  const BangkokRollsCompanion({
+    this.rollId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BangkokRollsCompanion.insert({
+    required String rollId,
+    this.rowid = const Value.absent(),
+  }) : rollId = Value(rollId);
+  static Insertable<BangkokRoll> custom({
+    Expression<String>? rollId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (rollId != null) 'roll_id': rollId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BangkokRollsCompanion copyWith({Value<String>? rollId, Value<int>? rowid}) {
+    return BangkokRollsCompanion(
+      rollId: rollId ?? this.rollId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (rollId.present) {
+      map['roll_id'] = Variable<String>(rollId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BangkokRollsCompanion(')
+          ..write('rollId: $rollId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class BangkokCovers extends Table with TableInfo<BangkokCovers, BangkokCover> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  BangkokCovers(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _albumIdMeta = const VerificationMeta(
+    'albumId',
+  );
+  late final GeneratedColumn<String> albumId = GeneratedColumn<String>(
+    'album_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints:
+        'NOT NULL PRIMARY KEY REFERENCES albums(id) ON DELETE CASCADE',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [albumId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'bangkok_covers';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BangkokCover> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('album_id')) {
+      context.handle(
+        _albumIdMeta,
+        albumId.isAcceptableOrUnknown(data['album_id']!, _albumIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_albumIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {albumId};
+  @override
+  BangkokCover map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BangkokCover(
+      albumId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}album_id'],
+      )!,
+    );
+  }
+
+  @override
+  BangkokCovers createAlias(String alias) {
+    return BangkokCovers(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class BangkokCover extends DataClass implements Insertable<BangkokCover> {
+  final String albumId;
+  const BangkokCover({required this.albumId});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['album_id'] = Variable<String>(albumId);
+    return map;
+  }
+
+  BangkokCoversCompanion toCompanion(bool nullToAbsent) {
+    return BangkokCoversCompanion(albumId: Value(albumId));
+  }
+
+  factory BangkokCover.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BangkokCover(albumId: serializer.fromJson<String>(json['album_id']));
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{'album_id': serializer.toJson<String>(albumId)};
+  }
+
+  BangkokCover copyWith({String? albumId}) =>
+      BangkokCover(albumId: albumId ?? this.albumId);
+  BangkokCover copyWithCompanion(BangkokCoversCompanion data) {
+    return BangkokCover(
+      albumId: data.albumId.present ? data.albumId.value : this.albumId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BangkokCover(')
+          ..write('albumId: $albumId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => albumId.hashCode;
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BangkokCover && other.albumId == this.albumId);
+}
+
+class BangkokCoversCompanion extends UpdateCompanion<BangkokCover> {
+  final Value<String> albumId;
+  final Value<int> rowid;
+  const BangkokCoversCompanion({
+    this.albumId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BangkokCoversCompanion.insert({
+    required String albumId,
+    this.rowid = const Value.absent(),
+  }) : albumId = Value(albumId);
+  static Insertable<BangkokCover> custom({
+    Expression<String>? albumId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (albumId != null) 'album_id': albumId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BangkokCoversCompanion copyWith({Value<String>? albumId, Value<int>? rowid}) {
+    return BangkokCoversCompanion(
+      albumId: albumId ?? this.albumId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (albumId.present) {
+      map['album_id'] = Variable<String>(albumId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BangkokCoversCompanion(')
+          ..write('albumId: $albumId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$LabDatabase extends GeneratedDatabase {
   _$LabDatabase(QueryExecutor e) : super(e);
   $LabDatabaseManager get managers => $LabDatabaseManager(this);
@@ -4718,6 +5363,9 @@ abstract class _$LabDatabase extends GeneratedDatabase {
     'slots_by_print',
     'CREATE INDEX slots_by_print ON book_slots (print_id)',
   );
+  late final CameraCabinet cameraCabinet = CameraCabinet(this);
+  late final BangkokRolls bangkokRolls = BangkokRolls(this);
+  late final BangkokCovers bangkokCovers = BangkokCovers(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4742,6 +5390,9 @@ abstract class _$LabDatabase extends GeneratedDatabase {
     bookPages,
     bookSlots,
     slotsByPrint,
+    cameraCabinet,
+    bangkokRolls,
+    bangkokCovers,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -4765,6 +5416,20 @@ abstract class _$LabDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('book_slots', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'rolls',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('bangkok_rolls', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'albums',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('bangkok_covers', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -4827,6 +5492,24 @@ final class $RollsReferences
     ).filter((f) => f.rollId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_envelopesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<BangkokRolls, List<BangkokRoll>>
+  _bangkokRollsRefsTable(_$LabDatabase db) => MultiTypedResultKey.fromTable(
+    db.bangkokRolls,
+    aliasName: 'rolls__id__bangkok_rolls__roll_id',
+  );
+
+  $BangkokRollsProcessedTableManager get bangkokRollsRefs {
+    final manager = $BangkokRollsTableManager(
+      $_db,
+      $_db.bangkokRolls,
+    ).filter((f) => f.rollId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_bangkokRollsRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -4917,6 +5600,31 @@ class $RollsFilterComposer extends Composer<_$LabDatabase, Rolls> {
           }) => $EnvelopesFilterComposer(
             $db: $db,
             $table: $db.envelopes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> bangkokRollsRefs(
+    Expression<bool> Function($BangkokRollsFilterComposer f) f,
+  ) {
+    final $BangkokRollsFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.bangkokRolls,
+      getReferencedColumn: (t) => t.rollId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $BangkokRollsFilterComposer(
+            $db: $db,
+            $table: $db.bangkokRolls,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -5051,6 +5759,31 @@ class $RollsAnnotationComposer extends Composer<_$LabDatabase, Rolls> {
     );
     return f(composer);
   }
+
+  Expression<T> bangkokRollsRefs<T extends Object>(
+    Expression<T> Function($BangkokRollsAnnotationComposer a) f,
+  ) {
+    final $BangkokRollsAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.bangkokRolls,
+      getReferencedColumn: (t) => t.rollId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $BangkokRollsAnnotationComposer(
+            $db: $db,
+            $table: $db.bangkokRolls,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $RollsTableManager
@@ -5066,7 +5799,11 @@ class $RollsTableManager
           $RollsUpdateCompanionBuilder,
           (Roll, $RollsReferences),
           Roll,
-          PrefetchHooks Function({bool framesRefs, bool envelopesRefs})
+          PrefetchHooks Function({
+            bool framesRefs,
+            bool envelopesRefs,
+            bool bangkokRollsRefs,
+          })
         > {
   $RollsTableManager(_$LabDatabase db, Rolls table)
     : super(
@@ -5127,50 +5864,76 @@ class $RollsTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({framesRefs = false, envelopesRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [
-                if (framesRefs) db.frames,
-                if (envelopesRefs) db.envelopes,
-              ],
-              addJoins: null,
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (framesRefs)
-                    await $_getPrefetchedDataByColumns<
-                      Roll,
-                      Rolls,
-                      Frame,
-                      Frames
-                    >(
-                      currentTable: table,
-                      referencedTable: $RollsReferences._framesRefsTable(db),
-                      managerFromTypedResult: (p0) =>
-                          $RollsReferences(db, table, p0).framesRefs,
-                      currentColumn: 'id',
-                      referencedColumn: 'roll_id',
-                      typedResults: items,
-                    ),
-                  if (envelopesRefs)
-                    await $_getPrefetchedDataByColumns<
-                      Roll,
-                      Rolls,
-                      Envelope,
-                      Envelopes
-                    >(
-                      currentTable: table,
-                      referencedTable: $RollsReferences._envelopesRefsTable(db),
-                      managerFromTypedResult: (p0) =>
-                          $RollsReferences(db, table, p0).envelopesRefs,
-                      currentColumn: 'id',
-                      referencedColumn: 'roll_id',
-                      typedResults: items,
-                    ),
-                ];
+          prefetchHooksCallback:
+              ({
+                framesRefs = false,
+                envelopesRefs = false,
+                bangkokRollsRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (framesRefs) db.frames,
+                    if (envelopesRefs) db.envelopes,
+                    if (bangkokRollsRefs) db.bangkokRolls,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (framesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Roll,
+                          Rolls,
+                          Frame,
+                          Frames
+                        >(
+                          currentTable: table,
+                          referencedTable: $RollsReferences._framesRefsTable(
+                            db,
+                          ),
+                          managerFromTypedResult: (p0) =>
+                              $RollsReferences(db, table, p0).framesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'roll_id',
+                          typedResults: items,
+                        ),
+                      if (envelopesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Roll,
+                          Rolls,
+                          Envelope,
+                          Envelopes
+                        >(
+                          currentTable: table,
+                          referencedTable: $RollsReferences._envelopesRefsTable(
+                            db,
+                          ),
+                          managerFromTypedResult: (p0) =>
+                              $RollsReferences(db, table, p0).envelopesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'roll_id',
+                          typedResults: items,
+                        ),
+                      if (bangkokRollsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Roll,
+                          Rolls,
+                          BangkokRoll,
+                          BangkokRolls
+                        >(
+                          currentTable: table,
+                          referencedTable: $RollsReferences
+                              ._bangkokRollsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $RollsReferences(db, table, p0).bangkokRollsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'roll_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -5187,7 +5950,11 @@ typedef $RollsProcessedTableManager =
       $RollsUpdateCompanionBuilder,
       (Roll, $RollsReferences),
       Roll,
-      PrefetchHooks Function({bool framesRefs, bool envelopesRefs})
+      PrefetchHooks Function({
+        bool framesRefs,
+        bool envelopesRefs,
+        bool bangkokRollsRefs,
+      })
     >;
 typedef $AssetsCreateCompanionBuilder = AssetsCompanion Function({
   required String id,
@@ -6586,6 +7353,24 @@ final class $AlbumsReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<BangkokCovers, List<BangkokCover>>
+  _bangkokCoversRefsTable(_$LabDatabase db) => MultiTypedResultKey.fromTable(
+    db.bangkokCovers,
+    aliasName: 'albums__id__bangkok_covers__album_id',
+  );
+
+  $BangkokCoversProcessedTableManager get bangkokCoversRefs {
+    final manager = $BangkokCoversTableManager(
+      $_db,
+      $_db.bangkokCovers,
+    ).filter((f) => f.albumId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_bangkokCoversRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $AlbumsFilterComposer extends Composer<_$LabDatabase, Albums> {
@@ -6662,6 +7447,31 @@ class $AlbumsFilterComposer extends Composer<_$LabDatabase, Albums> {
           }) => $BookPagesFilterComposer(
             $db: $db,
             $table: $db.bookPages,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> bangkokCoversRefs(
+    Expression<bool> Function($BangkokCoversFilterComposer f) f,
+  ) {
+    final $BangkokCoversFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.bangkokCovers,
+      getReferencedColumn: (t) => t.albumId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $BangkokCoversFilterComposer(
+            $db: $db,
+            $table: $db.bangkokCovers,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -6780,6 +7590,31 @@ class $AlbumsAnnotationComposer extends Composer<_$LabDatabase, Albums> {
     );
     return f(composer);
   }
+
+  Expression<T> bangkokCoversRefs<T extends Object>(
+    Expression<T> Function($BangkokCoversAnnotationComposer a) f,
+  ) {
+    final $BangkokCoversAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.bangkokCovers,
+      getReferencedColumn: (t) => t.albumId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $BangkokCoversAnnotationComposer(
+            $db: $db,
+            $table: $db.bangkokCovers,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $AlbumsTableManager
@@ -6795,7 +7630,11 @@ class $AlbumsTableManager
           $AlbumsUpdateCompanionBuilder,
           (Album, $AlbumsReferences),
           Album,
-          PrefetchHooks Function({bool printsRefs, bool bookPagesRefs})
+          PrefetchHooks Function({
+            bool printsRefs,
+            bool bookPagesRefs,
+            bool bangkokCoversRefs,
+          })
         > {
   $AlbumsTableManager(_$LabDatabase db, Albums table)
     : super(
@@ -6848,52 +7687,78 @@ class $AlbumsTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({printsRefs = false, bookPagesRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [
-                if (printsRefs) db.prints,
-                if (bookPagesRefs) db.bookPages,
-              ],
-              addJoins: null,
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (printsRefs)
-                    await $_getPrefetchedDataByColumns<
-                      Album,
-                      Albums,
-                      Print,
-                      Prints
-                    >(
-                      currentTable: table,
-                      referencedTable: $AlbumsReferences._printsRefsTable(db),
-                      managerFromTypedResult: (p0) =>
-                          $AlbumsReferences(db, table, p0).printsRefs,
-                      currentColumn: 'id',
-                      referencedColumn: 'album_id',
-                      typedResults: items,
-                    ),
-                  if (bookPagesRefs)
-                    await $_getPrefetchedDataByColumns<
-                      Album,
-                      Albums,
-                      BookPage,
-                      BookPages
-                    >(
-                      currentTable: table,
-                      referencedTable: $AlbumsReferences._bookPagesRefsTable(
-                        db,
-                      ),
-                      managerFromTypedResult: (p0) =>
-                          $AlbumsReferences(db, table, p0).bookPagesRefs,
-                      currentColumn: 'id',
-                      referencedColumn: 'album_id',
-                      typedResults: items,
-                    ),
-                ];
+          prefetchHooksCallback:
+              ({
+                printsRefs = false,
+                bookPagesRefs = false,
+                bangkokCoversRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (printsRefs) db.prints,
+                    if (bookPagesRefs) db.bookPages,
+                    if (bangkokCoversRefs) db.bangkokCovers,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (printsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Album,
+                          Albums,
+                          Print,
+                          Prints
+                        >(
+                          currentTable: table,
+                          referencedTable: $AlbumsReferences._printsRefsTable(
+                            db,
+                          ),
+                          managerFromTypedResult: (p0) =>
+                              $AlbumsReferences(db, table, p0).printsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'album_id',
+                          typedResults: items,
+                        ),
+                      if (bookPagesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Album,
+                          Albums,
+                          BookPage,
+                          BookPages
+                        >(
+                          currentTable: table,
+                          referencedTable: $AlbumsReferences
+                              ._bookPagesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $AlbumsReferences(db, table, p0).bookPagesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'album_id',
+                          typedResults: items,
+                        ),
+                      if (bangkokCoversRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Album,
+                          Albums,
+                          BangkokCover,
+                          BangkokCovers
+                        >(
+                          currentTable: table,
+                          referencedTable: $AlbumsReferences
+                              ._bangkokCoversRefsTable(db),
+                          managerFromTypedResult: (p0) => $AlbumsReferences(
+                            db,
+                            table,
+                            p0,
+                          ).bangkokCoversRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'album_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -6910,7 +7775,11 @@ typedef $AlbumsProcessedTableManager =
       $AlbumsUpdateCompanionBuilder,
       (Album, $AlbumsReferences),
       Album,
-      PrefetchHooks Function({bool printsRefs, bool bookPagesRefs})
+      PrefetchHooks Function({
+        bool printsRefs,
+        bool bookPagesRefs,
+        bool bangkokCoversRefs,
+      })
     >;
 typedef $OperationsCreateCompanionBuilder = OperationsCompanion Function({
   required String id,
@@ -9292,6 +10161,650 @@ typedef $BookSlotsProcessedTableManager =
       BookSlot,
       PrefetchHooks Function({bool printId})
     >;
+typedef $CameraCabinetCreateCompanionBuilder = CameraCabinetCompanion Function({
+  Value<int> singleton,
+  required int unlocked,
+  required int pocket90,
+  required int nextBangkok,
+});
+typedef $CameraCabinetUpdateCompanionBuilder = CameraCabinetCompanion Function({
+  Value<int> singleton,
+  Value<int> unlocked,
+  Value<int> pocket90,
+  Value<int> nextBangkok,
+});
+
+class $CameraCabinetFilterComposer
+    extends Composer<_$LabDatabase, CameraCabinet> {
+  $CameraCabinetFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get singleton => $composableBuilder(
+    column: $table.singleton,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get unlocked => $composableBuilder(
+    column: $table.unlocked,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get pocket90 => $composableBuilder(
+    column: $table.pocket90,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get nextBangkok => $composableBuilder(
+    column: $table.nextBangkok,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $CameraCabinetOrderingComposer
+    extends Composer<_$LabDatabase, CameraCabinet> {
+  $CameraCabinetOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get singleton => $composableBuilder(
+    column: $table.singleton,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get unlocked => $composableBuilder(
+    column: $table.unlocked,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get pocket90 => $composableBuilder(
+    column: $table.pocket90,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get nextBangkok => $composableBuilder(
+    column: $table.nextBangkok,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $CameraCabinetAnnotationComposer
+    extends Composer<_$LabDatabase, CameraCabinet> {
+  $CameraCabinetAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get singleton =>
+      $composableBuilder(column: $table.singleton, builder: (column) => column);
+
+  GeneratedColumn<int> get unlocked =>
+      $composableBuilder(column: $table.unlocked, builder: (column) => column);
+
+  GeneratedColumn<int> get pocket90 =>
+      $composableBuilder(column: $table.pocket90, builder: (column) => column);
+
+  GeneratedColumn<int> get nextBangkok => $composableBuilder(
+    column: $table.nextBangkok,
+    builder: (column) => column,
+  );
+}
+
+class $CameraCabinetTableManager
+    extends
+        RootTableManager<
+          _$LabDatabase,
+          CameraCabinet,
+          CameraCabinetData,
+          $CameraCabinetFilterComposer,
+          $CameraCabinetOrderingComposer,
+          $CameraCabinetAnnotationComposer,
+          $CameraCabinetCreateCompanionBuilder,
+          $CameraCabinetUpdateCompanionBuilder,
+          (
+            CameraCabinetData,
+            BaseReferences<_$LabDatabase, CameraCabinet, CameraCabinetData>,
+          ),
+          CameraCabinetData,
+          PrefetchHooks Function()
+        > {
+  $CameraCabinetTableManager(_$LabDatabase db, CameraCabinet table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $CameraCabinetFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $CameraCabinetOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $CameraCabinetAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> singleton = const Value.absent(),
+                Value<int> unlocked = const Value.absent(),
+                Value<int> pocket90 = const Value.absent(),
+                Value<int> nextBangkok = const Value.absent(),
+              }) => CameraCabinetCompanion(
+                singleton: singleton,
+                unlocked: unlocked,
+                pocket90: pocket90,
+                nextBangkok: nextBangkok,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> singleton = const Value.absent(),
+                required int unlocked,
+                required int pocket90,
+                required int nextBangkok,
+              }) => CameraCabinetCompanion.insert(
+                singleton: singleton,
+                unlocked: unlocked,
+                pocket90: pocket90,
+                nextBangkok: nextBangkok,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<CameraCabinet, CameraCabinetData>(table),
+                  BaseReferences<
+                    _$LabDatabase,
+                    CameraCabinet,
+                    CameraCabinetData
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $CameraCabinetProcessedTableManager =
+    ProcessedTableManager<
+      _$LabDatabase,
+      CameraCabinet,
+      CameraCabinetData,
+      $CameraCabinetFilterComposer,
+      $CameraCabinetOrderingComposer,
+      $CameraCabinetAnnotationComposer,
+      $CameraCabinetCreateCompanionBuilder,
+      $CameraCabinetUpdateCompanionBuilder,
+      (
+        CameraCabinetData,
+        BaseReferences<_$LabDatabase, CameraCabinet, CameraCabinetData>,
+      ),
+      CameraCabinetData,
+      PrefetchHooks Function()
+    >;
+typedef $BangkokRollsCreateCompanionBuilder = BangkokRollsCompanion Function({
+  required String rollId,
+  Value<int> rowid,
+});
+typedef $BangkokRollsUpdateCompanionBuilder = BangkokRollsCompanion Function({
+  Value<String> rollId,
+  Value<int> rowid,
+});
+
+final class $BangkokRollsReferences
+    extends BaseReferences<_$LabDatabase, BangkokRolls, BangkokRoll> {
+  $BangkokRollsReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static Rolls _rollIdTable(_$LabDatabase db) =>
+      db.rolls.createAlias('bangkok_rolls__roll_id__rolls__id');
+
+  $RollsProcessedTableManager get rollId {
+    final $_column = $_itemColumn<String>('roll_id')!;
+
+    final manager = $RollsTableManager(
+      $_db,
+      $_db.rolls,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_rollIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $BangkokRollsFilterComposer
+    extends Composer<_$LabDatabase, BangkokRolls> {
+  $BangkokRollsFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  $RollsFilterComposer get rollId {
+    final $RollsFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.rollId,
+      referencedTable: $db.rolls,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $RollsFilterComposer(
+            $db: $db,
+            $table: $db.rolls,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $BangkokRollsOrderingComposer
+    extends Composer<_$LabDatabase, BangkokRolls> {
+  $BangkokRollsOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  $RollsOrderingComposer get rollId {
+    final $RollsOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.rollId,
+      referencedTable: $db.rolls,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $RollsOrderingComposer(
+            $db: $db,
+            $table: $db.rolls,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $BangkokRollsAnnotationComposer
+    extends Composer<_$LabDatabase, BangkokRolls> {
+  $BangkokRollsAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  $RollsAnnotationComposer get rollId {
+    final $RollsAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.rollId,
+      referencedTable: $db.rolls,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $RollsAnnotationComposer(
+            $db: $db,
+            $table: $db.rolls,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $BangkokRollsTableManager
+    extends
+        RootTableManager<
+          _$LabDatabase,
+          BangkokRolls,
+          BangkokRoll,
+          $BangkokRollsFilterComposer,
+          $BangkokRollsOrderingComposer,
+          $BangkokRollsAnnotationComposer,
+          $BangkokRollsCreateCompanionBuilder,
+          $BangkokRollsUpdateCompanionBuilder,
+          (BangkokRoll, $BangkokRollsReferences),
+          BangkokRoll,
+          PrefetchHooks Function({bool rollId})
+        > {
+  $BangkokRollsTableManager(_$LabDatabase db, BangkokRolls table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $BangkokRollsFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $BangkokRollsOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $BangkokRollsAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> rollId = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => BangkokRollsCompanion(rollId: rollId, rowid: rowid),
+          createCompanionCallback: ({
+            required String rollId,
+            Value<int> rowid = const Value.absent(),
+          }) => BangkokRollsCompanion.insert(rollId: rollId, rowid: rowid),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<BangkokRolls, BangkokRoll>(table),
+                  $BangkokRollsReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({rollId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (rollId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.rollId,
+                        referencedTable: $BangkokRollsReferences._rollIdTable(
+                          db,
+                        ),
+                        referencedColumn: $BangkokRollsReferences
+                            ._rollIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $BangkokRollsProcessedTableManager =
+    ProcessedTableManager<
+      _$LabDatabase,
+      BangkokRolls,
+      BangkokRoll,
+      $BangkokRollsFilterComposer,
+      $BangkokRollsOrderingComposer,
+      $BangkokRollsAnnotationComposer,
+      $BangkokRollsCreateCompanionBuilder,
+      $BangkokRollsUpdateCompanionBuilder,
+      (BangkokRoll, $BangkokRollsReferences),
+      BangkokRoll,
+      PrefetchHooks Function({bool rollId})
+    >;
+typedef $BangkokCoversCreateCompanionBuilder = BangkokCoversCompanion Function({
+  required String albumId,
+  Value<int> rowid,
+});
+typedef $BangkokCoversUpdateCompanionBuilder = BangkokCoversCompanion Function({
+  Value<String> albumId,
+  Value<int> rowid,
+});
+
+final class $BangkokCoversReferences
+    extends BaseReferences<_$LabDatabase, BangkokCovers, BangkokCover> {
+  $BangkokCoversReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static Albums _albumIdTable(_$LabDatabase db) =>
+      db.albums.createAlias('bangkok_covers__album_id__albums__id');
+
+  $AlbumsProcessedTableManager get albumId {
+    final $_column = $_itemColumn<String>('album_id')!;
+
+    final manager = $AlbumsTableManager(
+      $_db,
+      $_db.albums,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_albumIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $BangkokCoversFilterComposer
+    extends Composer<_$LabDatabase, BangkokCovers> {
+  $BangkokCoversFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  $AlbumsFilterComposer get albumId {
+    final $AlbumsFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.albumId,
+      referencedTable: $db.albums,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $AlbumsFilterComposer(
+            $db: $db,
+            $table: $db.albums,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $BangkokCoversOrderingComposer
+    extends Composer<_$LabDatabase, BangkokCovers> {
+  $BangkokCoversOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  $AlbumsOrderingComposer get albumId {
+    final $AlbumsOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.albumId,
+      referencedTable: $db.albums,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $AlbumsOrderingComposer(
+            $db: $db,
+            $table: $db.albums,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $BangkokCoversAnnotationComposer
+    extends Composer<_$LabDatabase, BangkokCovers> {
+  $BangkokCoversAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  $AlbumsAnnotationComposer get albumId {
+    final $AlbumsAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.albumId,
+      referencedTable: $db.albums,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $AlbumsAnnotationComposer(
+            $db: $db,
+            $table: $db.albums,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $BangkokCoversTableManager
+    extends
+        RootTableManager<
+          _$LabDatabase,
+          BangkokCovers,
+          BangkokCover,
+          $BangkokCoversFilterComposer,
+          $BangkokCoversOrderingComposer,
+          $BangkokCoversAnnotationComposer,
+          $BangkokCoversCreateCompanionBuilder,
+          $BangkokCoversUpdateCompanionBuilder,
+          (BangkokCover, $BangkokCoversReferences),
+          BangkokCover,
+          PrefetchHooks Function({bool albumId})
+        > {
+  $BangkokCoversTableManager(_$LabDatabase db, BangkokCovers table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $BangkokCoversFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $BangkokCoversOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $BangkokCoversAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> albumId = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => BangkokCoversCompanion(albumId: albumId, rowid: rowid),
+          createCompanionCallback: ({
+            required String albumId,
+            Value<int> rowid = const Value.absent(),
+          }) => BangkokCoversCompanion.insert(albumId: albumId, rowid: rowid),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<BangkokCovers, BangkokCover>(table),
+                  $BangkokCoversReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({albumId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (albumId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.albumId,
+                        referencedTable: $BangkokCoversReferences._albumIdTable(
+                          db,
+                        ),
+                        referencedColumn: $BangkokCoversReferences
+                            ._albumIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $BangkokCoversProcessedTableManager =
+    ProcessedTableManager<
+      _$LabDatabase,
+      BangkokCovers,
+      BangkokCover,
+      $BangkokCoversFilterComposer,
+      $BangkokCoversOrderingComposer,
+      $BangkokCoversAnnotationComposer,
+      $BangkokCoversCreateCompanionBuilder,
+      $BangkokCoversUpdateCompanionBuilder,
+      (BangkokCover, $BangkokCoversReferences),
+      BangkokCover,
+      PrefetchHooks Function({bool albumId})
+    >;
 
 class $LabDatabaseManager {
   final _$LabDatabase _db;
@@ -9318,4 +10831,10 @@ class $LabDatabaseManager {
       $BookPagesTableManager(_db, _db.bookPages);
   $BookSlotsTableManager get bookSlots =>
       $BookSlotsTableManager(_db, _db.bookSlots);
+  $CameraCabinetTableManager get cameraCabinet =>
+      $CameraCabinetTableManager(_db, _db.cameraCabinet);
+  $BangkokRollsTableManager get bangkokRolls =>
+      $BangkokRollsTableManager(_db, _db.bangkokRolls);
+  $BangkokCoversTableManager get bangkokCovers =>
+      $BangkokCoversTableManager(_db, _db.bangkokCovers);
 }

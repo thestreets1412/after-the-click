@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'language.dart';
+import 'studio_sheet.dart';
 import 'print_back.dart';
 
 enum PrintExport { original, framed, back, both, story }
@@ -14,70 +15,101 @@ enum PrintExport { original, framed, back, both, story }
 Future<PrintExport?> chooseExport(
   BuildContext context, {
   required bool hasNotes,
-}) => showModalBottomSheet<PrintExport>(
-  context: context,
-  useSafeArea: true,
-  showDragHandle: true,
-  builder: (sheet) => SafeArea(
-    child: ListView(
-      shrinkWrap: true,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Text(
-            tr('แชร์สำเนา PNG', 'Share a PNG copy'),
-            style: Theme.of(sheet).textTheme.titleLarge,
-          ),
+}) => studioSheet<PrintExport>(
+  context,
+  title: tr('แชร์สำเนา PNG', 'Share a PNG copy'),
+  icon: Icons.ios_share,
+  content: (sheet) => [
+    Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Text(
+        tr(
+          'รูปอัดยังอยู่กับคุณ หากต้องการมอบรูปใบนี้ให้เพื่อน ให้ใช้ Bluetooth',
+          'You keep this print. Use Bluetooth to give it away instead.',
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 6, 20, 12),
-          child: Text(
-            tr(
-              'รูปอัดยังอยู่กับคุณ หากต้องการมอบรูปใบนี้ให้เพื่อน ให้ใช้ Bluetooth',
-              'You keep this print. Use Bluetooth to give it away instead.',
-            ),
-          ),
-        ),
-        for (final (mode, icon, label) in [
-          (
-            PrintExport.original,
-            Icons.image_outlined,
-            tr('รูปเต็มความละเอียด', 'Full-resolution photo'),
-          ),
-          (
-            PrintExport.framed,
-            Icons.crop_original,
-            tr('รูปพร้อมขอบขาว', 'White border'),
-          ),
-          (
-            PrintExport.story,
-            Icons.crop_portrait,
-            tr('สตอรี่ 9:16', 'Story · 9:16'),
-          ),
-          if (hasNotes) ...[
-            (
-              PrintExport.back,
-              Icons.edit_outlined,
-              tr(
-                'ด้านหลังพร้อมข้อความและลายมือ',
-                'Back with notes and handwriting',
+        style: const TextStyle(color: Color(0xff67523c), fontSize: 15),
+      ),
+    ),
+    StudioLabel(tr('เฉพาะภาพด้านหน้า', 'Front only')),
+    for (final mode in PrintExport.values.where(
+      (m) => m != PrintExport.back && m != PrintExport.both,
+    ))
+      _format(sheet, mode),
+    if (hasNotes) ...[
+      StudioLabel(tr('รวมข้อความส่วนตัว', 'Includes private notes')),
+      _format(sheet, PrintExport.back),
+      _format(sheet, PrintExport.both),
+    ],
+  ],
+);
+
+Widget _format(BuildContext sheet, PrintExport mode) => StudioChoice(
+  title: switch (mode) {
+    PrintExport.original => tr('รูปเต็มความละเอียด', 'Full-resolution photo'),
+    PrintExport.framed => tr('รูปพร้อมขอบขาว', 'White border'),
+    PrintExport.story => tr('สตอรี่ 9:16', 'Story · 9:16'),
+    PrintExport.back => tr(
+      'ด้านหลังพร้อมข้อความและลายมือ',
+      'Back with notes and handwriting',
+    ),
+    PrintExport.both => tr(
+      'หน้าและหลังวางคู่กัน',
+      'Front and back side by side',
+    ),
+  },
+  leading: SizedBox(
+    width: 52,
+    height: 50,
+    child: Center(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (mode != PrintExport.back)
+            Container(
+              width: mode == PrintExport.both
+                  ? 24
+                  : mode == PrintExport.story
+                  ? 24
+                  : 45,
+              height: mode == PrintExport.story ? 43 : 33,
+              decoration: BoxDecoration(
+                color: studioPetrol,
+                border: mode == PrintExport.framed
+                    ? Border.all(color: Colors.white, width: 4)
+                    : null,
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x40251600),
+                    offset: Offset(0, 2),
+                    blurRadius: 3,
+                  ),
+                ],
+              ),
+              child: const Icon(
+                Icons.landscape,
+                size: 19,
+                color: Color(0xffedb873),
               ),
             ),
-            (
-              PrintExport.both,
-              Icons.view_week_outlined,
-              tr('หน้าและหลังวางคู่กัน', 'Front and back side by side'),
+          if (mode == PrintExport.back || mode == PrintExport.both)
+            Container(
+              width: mode == PrintExport.both ? 24 : 45,
+              height: 33,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                border: Border.all(color: const Color(0xffc8a67a)),
+              ),
+              child: const Icon(
+                Icons.draw_outlined,
+                color: studioRust,
+                size: 19,
+              ),
             ),
-          ],
-        ])
-          ListTile(
-            leading: Icon(icon),
-            title: Text(label),
-            onTap: () => Navigator.pop(sheet, mode),
-          ),
-      ],
+        ],
+      ),
     ),
   ),
+  onTap: () => Navigator.pop(sheet, mode),
 );
 
 /// Writes only the selected side(s) to the share cache. Some Android

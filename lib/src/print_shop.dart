@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'export_print.dart';
 import 'language.dart';
+import 'photo_desk.dart';
 import 'print_back.dart';
 
 enum PaperStyle { border, postcard }
@@ -237,154 +238,126 @@ class _PrintShopState extends State<PrintShop> {
     return Scaffold(
       appBar: AppBar(title: Text(tr('ร้านอัดรูป', 'Print shop'))),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 540),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 10,
-                    children: [
-                      for (final option in PaperStyle.values)
-                        ChoiceChip(
-                          label: Text(
-                            option == PaperStyle.border
-                                ? tr('4×6 ขอบขาว', '4×6 white border')
-                                : tr('โปสการ์ด', 'Postcard'),
-                          ),
-                          selected: option == style,
-                          onSelected: busy
-                              ? null
-                              : (value) {
-                                  if (value) {
-                                    _change(() {
-                                      style = option;
-                                      note = ink = false;
-                                    });
-                                  }
-                                },
+        child: FutureBuilder<Uint8List>(
+          future: proof,
+          builder: (_, snapshot) {
+            final bytes = snapshot.connectionState == ConnectionState.done
+                ? snapshot.data
+                : null;
+            final ready = bytes != null && !busy;
+            return PhotoDesk(
+              maxWidth: 572,
+              before: [
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 10,
+                  children: [
+                    for (final option in PaperStyle.values)
+                      ChoiceChip(
+                        label: Text(
+                          option == PaperStyle.border
+                              ? tr('4×6 ขอบขาว', '4×6 white border')
+                              : tr('โปสการ์ด', 'Postcard'),
                         ),
-                    ],
+                        selected: option == style,
+                        onSelected: busy
+                            ? null
+                            : (value) {
+                                if (value) {
+                                  _change(() {
+                                    style = option;
+                                    note = ink = false;
+                                  });
+                                }
+                              },
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+              ],
+              preview: Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: const Color(0xff213d37),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 336),
+                    child: AspectRatio(
+                      aspectRatio: portrait ? 2 / 3 : 3 / 2,
+                      child: snapshot.hasError
+                          ? Center(
+                              child: Text(
+                                snapshot.error is NoteTooLong
+                                    ? tr(
+                                        'ข้อความยาวเกินพื้นที่ ลองปิดข้อความหรือลายมือ',
+                                        'Too much writing. Deselect the note or handwriting.',
+                                      )
+                                    : tr(
+                                        'สร้างตัวอย่างไม่ได้',
+                                        'Preview unavailable',
+                                      ),
+                                style: const TextStyle(color: Colors.white),
+                                textAlign: TextAlign.center,
+                              ),
+                            )
+                          : bytes == null
+                          ? const Center(child: CircularProgressIndicator())
+                          : Image.memory(
+                              bytes,
+                              cacheWidth: 960,
+                              semanticLabel: tr(
+                                'ตัวอย่างไฟล์ที่จะส่งออก',
+                                'Export preview',
+                              ),
+                            ),
+                    ),
                   ),
-                  const SizedBox(height: 12),
-                  FutureBuilder<Uint8List>(
-                    key: ObjectKey(proof),
-                    future: proof,
-                    builder: (_, snapshot) {
-                      final bytes = snapshot.data;
-                      final ready = bytes != null && !busy;
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(18),
-                            decoration: BoxDecoration(
-                              color: const Color(0xff213d37),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Center(
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxHeight: 336,
-                                ),
-                                child: AspectRatio(
-                                  aspectRatio: portrait ? 2 / 3 : 3 / 2,
-                                  child: snapshot.hasError
-                                      ? Center(
-                                          child: Text(
-                                            snapshot.error is NoteTooLong
-                                                ? tr(
-                                                    'ข้อความยาวเกินพื้นที่ ลองปิดข้อความหรือลายมือ',
-                                                    'Too much writing. Deselect the note or handwriting.',
-                                                  )
-                                                : tr(
-                                                    'สร้างตัวอย่างไม่ได้',
-                                                    'Preview unavailable',
-                                                  ),
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                            ),
-                                            textAlign: TextAlign.center,
-                                          ),
-                                        )
-                                      : bytes == null
-                                      ? const Center(
-                                          child: CircularProgressIndicator(),
-                                        )
-                                      : Image.memory(
-                                          bytes,
-                                          cacheWidth: 960,
-                                          semanticLabel: tr(
-                                            'ตัวอย่างไฟล์ที่จะส่งออก',
-                                            'Export preview',
-                                          ),
-                                        ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'PNG   ·   ${portrait ? '1200 × 1800' : '1800 × 1200'} px',
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.labelLarge,
-                          ),
-                          Text(
-                            tr(
-                              'พิมพ์ที่ 4×6 นิ้ว เก็บภาพเต็มโดยไม่ตัดขอบ',
-                              'Print at 4×6 inches. Full photo, no cropping.',
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                          if (postcard && widget.note.isNotEmpty)
-                            SwitchListTile(
-                              contentPadding: EdgeInsets.zero,
-                              title: Text(
-                                tr('ใส่ข้อความหลังรูป', 'Include back note'),
-                              ),
-                              value: note,
-                              onChanged: busy
-                                  ? null
-                                  : (v) => _change(() => note = v),
-                            ),
-                          if (postcard && widget.design.strokes.isNotEmpty)
-                            SwitchListTile(
-                              contentPadding: EdgeInsets.zero,
-                              title: Text(
-                                tr('ใส่ลายมือ', 'Include handwriting'),
-                              ),
-                              value: ink,
-                              onChanged: busy
-                                  ? null
-                                  : (v) => _change(() => ink = v),
-                            ),
-                          const SizedBox(height: 12),
-                          FilledButton.icon(
-                            icon: const Icon(Icons.save_alt),
-                            label: Text(tr('บันทึกสำเนา PNG', 'Save PNG copy')),
-                            onPressed: ready
-                                ? () => _export(bytes, false)
-                                : null,
-                          ),
-                          TextButton.icon(
-                            icon: const Icon(Icons.ios_share),
-                            label: Text(tr('แชร์สำเนา', 'Share copy')),
-                            onPressed: ready
-                                ? () => _export(bytes, true)
-                                : null,
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ],
+                ),
               ),
-            ),
-          ),
+              after: [
+                const SizedBox(height: 12),
+                Text(
+                  'PNG   ·   ${portrait ? '1200 × 1800' : '1800 × 1200'} px',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+                Text(
+                  tr(
+                    'พิมพ์ที่ 4×6 นิ้ว เก็บภาพเต็มโดยไม่ตัดขอบ',
+                    'Print at 4×6 inches. Full photo, no cropping.',
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                if (postcard && widget.note.isNotEmpty)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(tr('ใส่ข้อความหลังรูป', 'Include back note')),
+                    value: note,
+                    onChanged: busy ? null : (v) => _change(() => note = v),
+                  ),
+                if (postcard && widget.design.strokes.isNotEmpty)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(tr('ใส่ลายมือ', 'Include handwriting')),
+                    value: ink,
+                    onChanged: busy ? null : (v) => _change(() => ink = v),
+                  ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  icon: const Icon(Icons.save_alt),
+                  label: Text(tr('บันทึกสำเนา PNG', 'Save PNG copy')),
+                  onPressed: ready ? () => _export(bytes, false) : null,
+                ),
+                TextButton.icon(
+                  icon: const Icon(Icons.ios_share),
+                  label: Text(tr('แชร์สำเนา', 'Share copy')),
+                  onPressed: ready ? () => _export(bytes, true) : null,
+                ),
+              ],
+            );
+          },
         ),
       ),
     );

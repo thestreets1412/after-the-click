@@ -49,7 +49,7 @@ void main() {
       await lab.close();
       final db = sqlite3.open('${root.path}/lab.sqlite');
       db.execute(
-        'DROP TABLE book_slots; DROP TABLE book_pages; ALTER TABLE rolls DROP COLUMN open_at_us',
+        'DROP TABLE camera_cabinet; DROP TABLE bangkok_rolls; DROP TABLE bangkok_covers; DROP TABLE book_slots; DROP TABLE book_pages; ALTER TABLE rolls DROP COLUMN open_at_us',
       );
       db.execute('ALTER TABLE rolls DROP COLUMN letter');
       db.execute('ALTER TABLE albums DROP COLUMN memory_excluded');

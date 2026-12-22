@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'film.dart';
+import 'date_segments.dart';
+import 'first_exposure.dart';
 
 import 'dart:isolate';
 import 'dart:math' as math;
@@ -35,8 +37,9 @@ class AssetFiles {
   static Future<(Uint8List, String)> prepareCapture(
     Uint8List input, [
     FilmLook look = const FilmLook(),
+    int? firstFrameSeed,
   ]) => Isolate.run(() {
-    final clean = normalize(input, look);
+    final clean = normalize(input, look, firstFrameSeed);
     return (clean, digest(clean));
   });
 
@@ -88,6 +91,7 @@ class AssetFiles {
   static Uint8List normalize(
     Uint8List input, [
     FilmLook look = const FilmLook(),
+    int? firstFrameSeed,
   ]) {
     final oriented = img.bakeOrientation(_decode(input));
     final raster = oriented.convert(format: img.Format.uint8, numChannels: 4);
@@ -103,6 +107,7 @@ class AssetFiles {
     if (look.film == Film.nightlife || look.film == Film.sunset) {
       _lightBloom(clean, look.film == Film.sunset);
     }
+    if (firstFrameSeed != null) exposeFirstFrame(clean, firstFrameSeed);
     final stamp = look.stampText;
     if (stamp != null) _dateStamp(clean, stamp);
     return img.encodePng(clean);
@@ -211,17 +216,6 @@ class AssetFiles {
 /// Expose a seven-segment date onto the oriented frame. Work only in the
 /// bottom-right strip, with a soft red halo and a brighter orange core.
 void _dateStamp(img.Image image, String text) {
-  // Clockwise from top, with the centre bar last.
-  const masks = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f];
-  const bars = [
-    (0.7, 0.0, 3.3, 0.0),
-    (4.0, 0.7, 4.0, 3.3),
-    (4.0, 4.7, 4.0, 7.3),
-    (0.7, 8.0, 3.3, 8.0),
-    (0.0, 4.7, 0.0, 7.3),
-    (0.0, 0.7, 0.0, 3.3),
-    (0.7, 4.0, 3.3, 4.0),
-  ];
   final edge = math.min(image.width, image.height);
   if (edge < 16 || image.width < 48) return;
   final scale = math.max(1.0, edge / 175);
@@ -229,26 +223,31 @@ void _dateStamp(img.Image image, String text) {
   var left = image.width - 45 * scale;
   for (final ch in text.codeUnits) {
     if (ch == 32) {
-      left += 2 * scale;
+      left += DateSegments.gap * scale;
       continue;
     }
-    final mask = masks[ch - 48];
+    final mask = DateSegments.masks[ch - 48];
     for (var y = (top - 1.5 * scale).floor(); y < top + 9.5 * scale; y++) {
       final dy = (y - top) / scale;
       for (var x = (left - scale).floor(); x < left + 5 * scale; x++) {
         final dx = (x - left) / scale;
-        var distanceSquared = 4.0;
-        for (var i = 0; i < bars.length; i++) {
+        var distance = 2.0;
+        for (final (i, bar) in DateSegments.bars.indexed) {
           if (mask & (1 << i) == 0) continue;
-          final (x0, y0, x1, y1) = bars[i];
-          final a = dx - dx.clamp(x0, x1);
-          final b = dy - dy.clamp(y0, y1);
-          distanceSquared = math.min(distanceSquared, a * a + b * b);
+          final (cx, cy, horizontal) = bar;
+          final a = (dx - cx).abs(), b = (dy - cy).abs();
+          // Intersect the bar with two diagonal cuts for tapered LED ends.
+          final across = horizontal ? b : a;
+          final bevel = (a + b - DateSegments.halfLength) * .70710678;
+          distance = math.min(
+            distance,
+            math.max(across - DateSegments.radius, bevel),
+          );
         }
-        if (distanceSquared >= 2.25) continue;
-        final distance = math.sqrt(distanceSquared);
-        final core = (0.5 + (0.46 - distance) * scale).clamp(0.0, 1.0);
-        final halo = 0.48 * math.exp(-1.6 * distanceSquared);
+        if (distance > 1.1) continue;
+        final core = (.5 - distance * scale).clamp(0.0, 1.0);
+        final halo =
+            .48 * math.exp(-2.4 * math.pow(math.max(0.0, distance), 2));
         final pixel = image.getPixel(x, y);
         final opacity = halo + core * (1 - halo);
         pixel
@@ -258,7 +257,7 @@ void _dateStamp(img.Image image, String text) {
           ..b = (pixel.b * (1 - opacity) + 41 * core).round();
       }
     }
-    left += 6 * scale;
+    left += DateSegments.spacing * scale;
   }
 }
 

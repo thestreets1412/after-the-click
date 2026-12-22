@@ -15,6 +15,41 @@ enum StudioTab {
   String get label => tr(_thai, _english);
 }
 
+bool _side(BuildContext context) {
+  final size = MediaQuery.sizeOf(context);
+  return size.width >= 540 && size.width > size.height && size.height <= 520;
+}
+
+class StudioScaffold extends StatelessWidget {
+  const StudioScaffold({super.key, required this.bar, required this.child});
+  final StudioBar bar;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final side = _side(context);
+    return Scaffold(
+      bottomNavigationBar: side ? null : bar,
+      body: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (side) bar,
+          Expanded(
+            key: const ValueKey('studio-body'),
+            child: Builder(
+              builder: (inner) => MediaQuery.removePadding(
+                context: inner,
+                removeLeft: side,
+                child: child,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class StudioBar extends StatelessWidget {
   const StudioBar({
     super.key,
@@ -31,31 +66,60 @@ class StudioBar extends StatelessWidget {
   static const cream = Color(0xfff5e8d0);
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: green,
-    child: SafeArea(
-      top: false,
-      child: Center(
-        heightFactor: 1,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 620),
-          child: Row(
-            children: [
-              for (final dest in StudioTab.values)
-                if (hasLibrary ||
-                    dest == StudioTab.lab ||
-                    dest == StudioTab.camera)
-                  Expanded(child: _item(context, dest)),
-            ],
+  Widget build(BuildContext context) {
+    final items = [
+      for (final dest in StudioTab.values)
+        if (hasLibrary || dest == StudioTab.lab || dest == StudioTab.camera)
+          Expanded(child: _item(context, dest)),
+    ];
+    if (_side(context)) {
+      return Material(
+        color: green,
+        child: SafeArea(
+          right: false,
+          child: SizedBox(
+            width: 76,
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final minHeight =
+                    items.length *
+                    (36 + MediaQuery.textScalerOf(context).scale(13) * 1.5);
+                return SingleChildScrollView(
+                  primary: false,
+                  child: SizedBox(
+                    height: box.maxHeight < minHeight
+                        ? minHeight
+                        : box.maxHeight,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: items,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+    }
+    return Material(
+      color: green,
+      child: SafeArea(
+        top: false,
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 620),
+            child: Row(children: items),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _item(BuildContext context, StudioTab dest) {
     final active = tab == dest;
-    final compact = MediaQuery.sizeOf(context).height < 480;
+    final compact = _side(context) || MediaQuery.sizeOf(context).height < 480;
     return Semantics(
       selected: active,
       button: true,
@@ -71,6 +135,7 @@ class StudioBar extends StatelessWidget {
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 AnimatedContainer(
                   duration: MediaQuery.disableAnimationsOf(context)

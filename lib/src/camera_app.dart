@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'camera_device.dart';
 import 'shooting_controls.dart';
 import 'shutter_hardware.dart';
+import 'seven_date.dart';
 import 'film.dart';
 import 'camera_controls.dart';
 import 'postcard.dart';
@@ -22,6 +23,8 @@ import 'albums_page.dart';
 import 'lab_panel.dart';
 import 'reminders.dart';
 import 'language.dart';
+import 'studio_sheet.dart';
+import 'studio_theme.dart';
 import 'welcome.dart';
 import 'backup_page.dart';
 import 'storage_page.dart';
@@ -76,40 +79,7 @@ class CameraApp extends StatelessWidget {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       title: 'After the Click',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        scaffoldBackgroundColor: _paper,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: _rust,
-          primary: _rust,
-          surface: _paper,
-          onSurface: _ink,
-        ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: _paper,
-          foregroundColor: _ink,
-          centerTitle: false,
-        ),
-        dividerColor: const Color(0xffc9b796),
-        outlinedButtonTheme: OutlinedButtonThemeData(
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(64, 48),
-            foregroundColor: _ink,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
-          ),
-        ),
-        filledButtonTheme: const FilledButtonThemeData(
-          style: ButtonStyle(
-            shape: WidgetStatePropertyAll(
-              RoundedRectangleBorder(
-                borderRadius: BorderRadius.all(Radius.circular(8)),
-              ),
-            ),
-            minimumSize: WidgetStatePropertyAll(Size(64, 48)),
-          ),
-        ),
-      ),
+      theme: studioTheme(),
       home: _Studio(camera, store, storage, preferences),
     ),
   );
@@ -163,102 +133,120 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
   }
 
   Future<void> _settingsSheet() async {
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (sheet) => SafeArea(
-        child: SingleChildScrollView(
+    final prefs = widget.preferences!;
+    final action = await studioSheet<String>(
+      context,
+      title: tr('ตั้งค่าและคู่มือ', 'Settings & guide'),
+      icon: Icons.tune,
+      content: (sheet) => [
+        StudioLabel(tr('กล้อง', 'Camera')),
+        for (final sound in [true, false])
+          StatefulBuilder(
+            builder: (_, refresh) => StudioChoice(
+              leading: Icon(sound ? Icons.volume_up_outlined : Icons.vibration),
+              title: sound
+                  ? tr('เสียงชัตเตอร์และขึ้นฟิล์ม', 'Shutter and film sounds')
+                  : tr('แรงสั่นกล้อง', 'Camera vibration'),
+              toggled: sound ? prefs.cameraSound : prefs.vibration,
+              onTap: () {
+                refresh(() {
+                  if (sound) {
+                    prefs.cameraSound = !prefs.cameraSound;
+                  } else {
+                    prefs.vibration = !prefs.vibration;
+                  }
+                });
+                unawaited(_savePreferences());
+              },
+            ),
+          ),
+        StudioLabel(tr('แอปและคลังรูป', 'App & library')),
+        StudioChoice(
+          leading: const Icon(Icons.language),
+          title: tr('ภาษา', 'Language'),
+          detail: isEnglish ? 'ภาษาไทย' : 'English',
+          onTap: () => Navigator.pop(sheet, 'language'),
+        ),
+        StudioChoice(
+          leading: const Icon(Icons.lock_outline),
+          title: tr('สำรองและกู้คืน', 'Backup & restore'),
+          onTap: () => Navigator.pop(sheet, 'backup'),
+        ),
+        StudioChoice(
+          leading: const Icon(Icons.storage_outlined),
+          title: tr('พื้นที่จัดเก็บ', 'Storage'),
+          onTap: () => Navigator.pop(sheet, 'storage'),
+        ),
+        StudioLabel(tr('คู่มือม้วนแรก', 'First roll guide')),
+        StudioChoice(
+          leading: const Icon(Icons.mail_outline),
+          title: tr('เปิดซองตัวอย่าง', 'Explore sample envelope'),
+          detail: tr(
+            'ลองพลิกรูปและส่องเนกาทีฟโดยไม่ใช้ฟิล์ม',
+            'Try prints and negatives without using film',
+          ),
+          onTap: () => Navigator.pop(sheet, 'sample'),
+        ),
+        const SizedBox(height: 10),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: const Color(0xfff6e4c5),
+            borderRadius: BorderRadius.circular(10),
+          ),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                tr('ตั้งค่าและคู่มือ', 'Settings & guide'),
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              for (final sound in [true, false])
-                StatefulBuilder(
-                  builder: (_, refresh) => SwitchListTile(
-                    title: Text(
-                      sound
-                          ? tr(
-                              'เสียงชัตเตอร์และขึ้นฟิล์ม',
-                              'Shutter and film sounds',
-                            )
-                          : tr('แรงสั่นกล้อง', 'Camera vibration'),
-                    ),
-                    value: sound
-                        ? widget.preferences!.cameraSound
-                        : widget.preferences!.vibration,
-                    onChanged: (v) {
-                      refresh(() {
-                        if (sound) {
-                          widget.preferences!.cameraSound = v;
-                        } else {
-                          widget.preferences!.vibration = v;
-                        }
-                      });
-                      unawaited(_savePreferences());
-                    },
-                  ),
-                ),
-              ListTile(
-                leading: const Icon(Icons.language),
-                title: Text(tr('ภาษา', 'Language')),
-                trailing: Text(isEnglish ? 'ภาษาไทย' : 'English'),
-                onTap: () => Navigator.pop(sheet, 'language'),
-              ),
-              ListTile(
-                leading: const Icon(Icons.lock_outline),
-                title: Text(tr('สำรองและกู้คืน', 'Backup & restore')),
-                onTap: () => Navigator.pop(sheet, 'backup'),
-              ),
-              ListTile(
-                leading: const Icon(Icons.storage_outlined),
-                title: Text(tr('พื้นที่จัดเก็บ', 'Storage')),
-                onTap: () => Navigator.pop(sheet, 'storage'),
-              ),
-              ListTile(
-                leading: const Icon(Icons.mail_outline),
-                title: Text(tr('เปิดซองตัวอย่าง', 'Explore sample envelope')),
-                subtitle: Text(
-                  tr(
-                    'ลองพลิกรูปและส่องเนกาทีฟโดยไม่ใช้ฟิล์ม',
-                    'Try prints and negatives without using film',
-                  ),
-                ),
-                onTap: () => Navigator.pop(sheet, 'sample'),
-              ),
-              const Divider(),
               for (final step in [
-                (
-                  Icons.camera_alt_outlined,
-                  tr(
-                    'เริ่มม้วนใหม่ ถ่ายได้ 12 รูป ขึ้นฟิล์มหลังถ่ายแต่ละครั้ง',
-                    'Start a 12-shot roll. Wind the film after each shot.',
+                _pocket
+                    ? tr(
+                        'ถ่ายได้ 12 รูปต่อม้วน Pocket 90 ขึ้นฟิล์มให้อัตโนมัติ',
+                        'Pocket 90 advances automatically after each of your 12 shots.',
+                      )
+                    : tr(
+                        'เริ่มม้วนใหม่ ถ่ายได้ 12 รูป ขึ้นฟิล์มหลังถ่ายแต่ละครั้ง',
+                        'Start a 12-shot roll. Wind the film after each shot.',
+                      ),
+                tr(
+                  'ส่งล้างได้แม้ถ่ายไม่ครบ รอ $_delay แล้วไปรับซองที่แล็บ',
+                  'Send even a partial roll to the lab. Collect it after $_delay.',
+                ),
+                tr(
+                  'เปิดซอง แตะสองครั้งเพื่อพลิกรูป แล้วเลือกย้ายเข้าอัลบั้ม',
+                  'Open the envelope, double-tap to flip a print and move it into an album.',
+                ),
+              ].indexed)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '0${step.$1 + 1}',
+                        style: const TextStyle(
+                          color: studioRust,
+                          fontFamily: 'Pridi',
+                          fontSize: 17,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          step.$2,
+                          style: const TextStyle(
+                            color: studioPetrol,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                (
-                  Icons.hourglass_bottom,
-                  tr(
-                    'ส่งล้างได้แม้ถ่ายไม่ครบ รอ $_delay แล้วไปรับซองที่แล็บ',
-                    'Send even a partial roll to the lab. Collect it after $_delay.',
-                  ),
-                ),
-                (
-                  Icons.photo_album_outlined,
-                  tr(
-                    'เปิดซอง แตะสองครั้งเพื่อพลิกรูป แล้วเลือกย้ายเข้าอัลบั้ม',
-                    'Open the envelope, double-tap to flip a print and move it into an album.',
-                  ),
-                ),
-              ])
-                ListTile(leading: Icon(step.$1), title: Text(step.$2)),
-              const SizedBox(height: 16),
             ],
           ),
         ),
-      ),
+      ],
     );
     if (!mounted || action == null) return;
     if (action == 'language') {
@@ -292,6 +280,10 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
   }
 
   Inventory? _bag;
+  CollectionInfo? _collection;
+  bool get _pocket => _collection?.pocket90 == true;
+  bool get _lockedTone => _active?.bangkok == true;
+  Film get _effectiveFilm => _lockedTone ? Film.bangkok : _film;
   StudioTab _tab = StudioTab.camera;
   bool get _lab => _tab == StudioTab.lab;
   bool get _onCamera => _tab == StudioTab.camera;
@@ -576,6 +568,8 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
       if (command != null) await command();
       _rolls = await widget.store.rolls();
       _bag = await widget.storage?.inventory();
+      _collection = await widget.storage?.collection();
+      if (_pocket) _wind = false;
       await _syncReminders();
       if (!_connected && _pending == null && _queued != null) {
         final id = _queued;
@@ -773,7 +767,7 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
   }
 
   FilmLook get _look => FilmLook.capture(
-    _film,
+    _effectiveFilm,
     _light,
     stamp: _stamp == 'off' ? null : DateTime.now(),
     buddhist: _stamp == 'be',
@@ -854,8 +848,16 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
       }
     }
     _pending = null;
-    _wind = true;
-    if (mounted && _foreground) _feedback(wind: false);
+    _wind = !_pocket;
+    if (mounted && _foreground) {
+      _feedback(wind: false);
+      if (_pocket && (_active?.count ?? 0) < Roll.exposures - 1) {
+        // Keep the release locked until the advance finishes, including
+        // hardware button repeats. This never initiates a second exposure.
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        if (mounted && _foreground) _feedback(wind: true);
+      }
+    }
   }
 
   void _submit() {
@@ -911,13 +913,13 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
               }
               if (!didPop) _select(StudioTab.camera);
             },
-            child: Scaffold(
-              bottomNavigationBar: StudioBar(
+            child: StudioScaffold(
+              bar: StudioBar(
                 tab: _tab,
                 hasLibrary: widget.storage != null,
                 onSelect: _canNavigate ? _select : null,
               ),
-              body: _page(),
+              child: _page(),
             ),
           );
   }
@@ -951,6 +953,56 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
     if (landscape &&
         _onCamera &&
         _error == null &&
+        _lens != _Lens.live &&
+        MediaQuery.sizeOf(context).width >= 540) {
+      return Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 940),
+              child: Row(
+                children: [
+                  Expanded(
+                    flex: 5,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 6, 8, 14),
+                      child: Column(
+                        children: [
+                          _masthead(),
+                          const Divider(color: _ink),
+                          Expanded(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: SizedBox(width: 400, child: _postcard()),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 6,
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: _cameraView(roll, wide: true),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    if (landscape &&
+        _onCamera &&
+        _error == null &&
         _lens == _Lens.live &&
         roll != null) {
       return Scaffold(
@@ -966,19 +1018,21 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
                 ),
               ),
               SizedBox(
-                width: 164,
+                width: 176,
                 child: SingleChildScrollView(
                   child: Column(
                     children: [
-                      Text(
-                        '${roll.count}/12',
-                        style: const TextStyle(fontSize: 22, color: _rust),
-                      ),
-                      const SizedBox(height: 12),
+                      if (_pocket)
+                        PocketMeter(roll.count)
+                      else
+                        Text(
+                          '${roll.count}/12',
+                          style: const TextStyle(fontSize: 22, color: _rust),
+                        ),
+                      const SizedBox(height: 5),
                       _shutter(),
-                      _filmButton(),
-                      _lightControls(),
-                      const SizedBox(height: 12),
+                      _filmButton(compact: true),
+                      _lightControls(compact: true),
                       _sendButton(roll.count),
                     ],
                   ),
@@ -993,49 +1047,17 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 580),
+            constraints: BoxConstraints(
+              maxWidth:
+                  MediaQuery.orientationOf(context) == Orientation.landscape
+                  ? 1000
+                  : 580,
+            ),
             child: ListView(
               key: ValueKey((_lab, _target)),
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
               children: [
-                Row(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: const SizedBox.square(
-                        dimension: 36,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            image: DecorationImage(
-                              image: AssetImage('assets/brand/mark.png'),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text(
-                        'After the Click',
-                        style: TextStyle(
-                          fontFamily: 'serif',
-                          fontWeight: FontWeight.bold,
-                          fontSize: 23,
-                          fontStyle: FontStyle.italic,
-                        ),
-                      ),
-                    ),
-                    if (widget.preferences != null)
-                      IconButton(
-                        key: const ValueKey('studio-settings'),
-                        tooltip: tr('ตั้งค่าและคู่มือ', 'Settings & guide'),
-                        icon: const Icon(Icons.settings_outlined),
-                        onPressed: _canNavigate && !_counting
-                            ? _settingsSheet
-                            : null,
-                      ),
-                  ],
-                ),
+                _masthead(),
                 const Divider(color: _ink),
                 if (_error != null) ...[
                   Text(_error!, style: const TextStyle(color: _rust)),
@@ -1076,8 +1098,8 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
   final _finderKey = GlobalKey();
   Widget _viewfinder() => Container(
     decoration: BoxDecoration(
-      color: _ink,
-      borderRadius: BorderRadius.circular(17),
+      color: _pocket ? pocketGreen : _ink,
+      borderRadius: BorderRadius.circular(_pocket ? 26 : 17),
     ),
     padding: const EdgeInsets.all(7),
     child: ClipRRect(
@@ -1089,7 +1111,7 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
           children: [
             Center(
               child: ColorFiltered(
-                colorFilter: ColorFilter.matrix(FilmLook(_film, _light).matrix),
+                colorFilter: ColorFilter.matrix(_look.matrix),
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTapUp: _focus == null
@@ -1155,12 +1177,17 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
                 bottom: 10,
                 right: 14,
                 child: IgnorePointer(
-                  child: Text(
-                    _look.stampText!,
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      color: Color(0xffffa347),
-                      backgroundColor: Color(0x88000000),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: const Color(0x880f0a05),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 3,
+                      ),
+                      child: SevenDate(text: _look.stampText!),
                     ),
                   ),
                 ),
@@ -1209,6 +1236,7 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
           ),
         )
       : ReleaseButton(
+          pocket: _pocket,
           wind: _wind,
           action: _busy || _focusing
               ? null
@@ -1220,8 +1248,8 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
               : _release,
         );
 
-  Widget _filmButton() => TextButton(
-    onPressed: _busy || _counting
+  Widget _filmButton({bool compact = false}) => TextButton(
+    onPressed: _busy || _counting || _lockedTone
         ? null
         : () async {
             final selected = await pickFilm(context, _film);
@@ -1232,41 +1260,68 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
               setState(() => _film = selected);
             }
           },
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 36,
-          height: 24,
-          decoration: BoxDecoration(
-            color: Color(_film.ink),
-            borderRadius: BorderRadius.circular(4),
+    child: compact
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                _lockedTone ? Icons.lock_outline : Icons.local_movies_outlined,
+                color: Color(_effectiveFilm.ink),
+                size: 19,
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  _effectiveFilm.name,
+                  style: const TextStyle(
+                    fontFamily: 'serif',
+                    color: _ink,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          )
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 36,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: Color(_effectiveFilm.ink),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Icon(
+                  _lockedTone
+                      ? Icons.lock_outline
+                      : Icons.local_movies_outlined,
+                  color: _paper,
+                  size: 19,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                _effectiveFilm.name,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: 'serif',
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                  color: _ink,
+                ),
+              ),
+              Text(
+                _lockedTone
+                    ? tr('ตลอดม้วน', 'Whole roll')
+                    : tr('โทนฟิล์ม', 'Film tone'),
+                style: TextStyle(fontSize: 12, color: _ink),
+              ),
+            ],
           ),
-          child: const Icon(
-            Icons.local_movies_outlined,
-            color: _paper,
-            size: 19,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          _film.name,
-          style: const TextStyle(
-            fontFamily: 'serif',
-            fontWeight: FontWeight.bold,
-            fontSize: 16,
-            color: _ink,
-          ),
-        ),
-        Text(
-          tr('โทนฟิล์ม', 'Film tone'),
-          style: TextStyle(fontSize: 12, color: _ink),
-        ),
-      ],
-    ),
   );
 
-  Widget _lightControls() => Row(
+  Widget _lightControls({bool compact = false}) => Row(
     mainAxisAlignment: MainAxisAlignment.center,
     children: [
       IconButton(
@@ -1279,32 +1334,37 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
       Flexible(
         child: Semantics(
           label: tr('ความสว่าง $_light', 'Exposure $_light'),
-          child: FittedBox(
-            child: Row(
-              children: [
-                for (var i = -2; i <= 2; i++)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 7),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 3,
-                          height: i == _light ? 14 : 7,
-                          color: i == _light ? _rust : _ink,
-                        ),
-                        Text(
-                          i > 0 ? '+$i' : '$i',
-                          style: imprint.copyWith(
-                            color: i == _light ? _rust : _ink,
+          child: compact
+              ? Text(
+                  'EV ${_light > 0 ? '+' : ''}$_light',
+                  style: imprint.copyWith(color: _rust),
+                )
+              : FittedBox(
+                  child: Row(
+                    children: [
+                      for (var i = -2; i <= 2; i++)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 7),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 3,
+                                height: i == _light ? 14 : 7,
+                                color: i == _light ? _rust : _ink,
+                              ),
+                              Text(
+                                i > 0 ? '+$i' : '$i',
+                                style: imprint.copyWith(
+                                  color: i == _light ? _rust : _ink,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ],
-                    ),
+                    ],
                   ),
-              ],
-            ),
-          ),
+                ),
         ),
       ),
       IconButton(
@@ -1322,7 +1382,69 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
     child: Text(tr('ส่งล้าง', 'Develop')),
   );
 
-  List<Widget> _cameraView(Roll? roll) {
+  Widget _masthead() => Row(
+    children: [
+      ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: const SizedBox.square(
+          dimension: 36,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              image: DecorationImage(
+                image: AssetImage('assets/brand/mark.png'),
+              ),
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(width: 8),
+      const Expanded(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            'After the Click',
+            style: TextStyle(
+              fontFamily: 'serif',
+              fontWeight: FontWeight.bold,
+              fontSize: 23,
+              fontStyle: FontStyle.italic,
+            ),
+          ),
+        ),
+      ),
+      if (widget.preferences != null)
+        IconButton(
+          key: const ValueKey('studio-settings'),
+          tooltip: tr('ตั้งค่าและคู่มือ', 'Settings & guide'),
+          icon: const Icon(Icons.settings_outlined),
+          onPressed: _canNavigate && !_counting ? _settingsSheet : null,
+        ),
+    ],
+  );
+
+  Widget _postcard() => Transform.rotate(
+    angle: -.023,
+    child: Container(
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
+      decoration: const BoxDecoration(
+        color: Color(0xfffffbef),
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x3327160e),
+            offset: Offset(1, 4),
+            blurRadius: 8,
+          ),
+        ],
+      ),
+      child: const AspectRatio(
+        aspectRatio: 350 / 232,
+        child: RepaintBoundary(child: CustomPaint(painter: Postcard())),
+      ),
+    ),
+  );
+
+  List<Widget> _cameraView(Roll? roll, {bool wide = false}) {
     final count = roll?.count ?? 0;
     final full = count == Roll.exposures;
     final live = _lens == _Lens.live;
@@ -1330,7 +1452,7 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
     return [
       const SizedBox(height: 9),
       if (live) ...[
-        FrameMeter(count),
+        if (_pocket) PocketMeter(count) else FrameMeter(count),
         const SizedBox(height: 6),
         _tools(),
         const SizedBox(height: 6),
@@ -1369,6 +1491,11 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
                 ? tr('กำลังเก็บภาพ…', 'Saving…')
                 : _wind
                 ? tr('แตะลูกศรเพื่อขึ้นฟิล์ม', 'Tap the arrow to wind')
+                : _pocket
+                ? tr(
+                    'ขึ้นฟิล์มอัตโนมัติ · ดูรูปได้หลังเปิดซอง',
+                    'Auto advance · View after opening',
+                  )
                 : tr(
                     'ดูรูปได้หลังเปิดซองเท่านั้น',
                     'View photos after opening the envelope',
@@ -1404,37 +1531,32 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
               textAlign: TextAlign.center,
             ),
           ),
-        const SizedBox(height: 14),
-        Transform.rotate(
-          angle: -.023,
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
-            decoration: const BoxDecoration(
-              color: Color(0xfffffbef),
-              boxShadow: [
-                BoxShadow(
-                  color: Color(0x3327160e),
-                  offset: Offset(1, 4),
-                  blurRadius: 8,
-                ),
-              ],
-            ),
-            child: const AspectRatio(
-              aspectRatio: 350 / 232,
-              child: RepaintBoundary(child: CustomPaint(painter: Postcard())),
+        if (_collection?.unlocked == true)
+          TextButton.icon(
+            onPressed: _canNavigate ? () => _select(StudioTab.shop) : null,
+            icon: const Icon(Icons.camera_alt_outlined, size: 18),
+            label: Text(
+              [
+                _pocket ? 'Pocket 90' : 'Classic',
+                if (roll?.bangkok ?? _collection!.nextBangkok)
+                  tr('Bangkok 1998 ทั้งม้วน', 'Bangkok 1998 whole roll')
+                else
+                  tr('เลือกโทนต่อภาพ', 'Tone per shot'),
+              ].join('  ·  '),
+              textAlign: TextAlign.center,
             ),
           ),
-        ),
-        const SizedBox(height: 23),
+        const SizedBox(height: 14),
+        if (!wide) ...[_postcard(), const SizedBox(height: 23)],
         Text(
           full
               ? tr('หมดม้วนพอดี', 'End of the roll')
               : count > 0
               ? tr('กลับมาถ่ายต่อกัน', 'Pick up where you left off')
               : tr('วันนี้อยากเก็บอะไรไว้', 'What will you remember today?'),
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.bold,
-            fontSize: 27,
+            fontSize: wide ? 22 : 27,
             height: 1.32,
             color: _ink,
           ),
@@ -1458,7 +1580,10 @@ class _StudioState extends State<_Studio> with WidgetsBindingObserver {
           style: const TextStyle(fontSize: 16, height: 1.5),
         ),
         const SizedBox(height: 17),
-        if (roll != null) ...[FrameMeter(count), const SizedBox(height: 16)],
+        if (roll != null) ...[
+          if (_pocket) PocketMeter(count) else FrameMeter(count),
+          const SizedBox(height: 16),
+        ],
         if (_lens == _Lens.denied || _lens == _Lens.failed) ...[
           Text(
             _lens == _Lens.denied

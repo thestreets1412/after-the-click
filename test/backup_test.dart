@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 
 void main() {
-  for (final version in [1, 2]) {
+  for (final version in [1, 2, 3]) {
     test('Legacy archive v$version imports albums without book data', () async {
       final dir = await Directory.systemTemp.createTemp('legacy-backup-');
       final lab = await LocalLab.open(Directory('${dir.path}/db'));
@@ -21,6 +21,8 @@ void main() {
       final header = utf8.encode(
         jsonEncode({
           'version': version,
+          if (version == 3) 'book_pages': [],
+          if (version == 3) 'book_slots': [],
           'rolls': [
             [
               'active',
@@ -28,11 +30,11 @@ void main() {
               null,
               null,
               'M6',
-              if (version == 2) ...[null, ''],
+              if (version >= 2) ...[null, ''],
             ],
           ],
           'albums': [
-            ['summer', 'Summer', null, null, if (version == 2) 1],
+            ['summer', 'Summer', null, null, if (version >= 2) 1],
           ],
           'supplies': [
             [1, 2, 10, 10, 0],
@@ -60,6 +62,8 @@ void main() {
       expect((await lab.albums()).single.title, 'Summer');
       expect(await lab.excludedAlbums(), version == 1 ? isEmpty : {'summer'});
       expect(await lab.bookPages('summer'), isEmpty);
+      expect((await lab.collection()).unlocked, isFalse);
+      expect(await lab.bangkokCovers(), isEmpty);
     });
   }
 

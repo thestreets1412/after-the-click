@@ -83,12 +83,57 @@ class _NegativeStripState extends State<NegativeStrip> {
   @override
   Widget build(BuildContext context) {
     final roll = widget.roll;
-    final short = MediaQuery.sizeOf(context).height < 440;
+    final size = MediaQuery.sizeOf(context);
+    final wide =
+        size.width >= 560 &&
+        size.width > size.height &&
+        MediaQuery.textScalerOf(context).scale(17) < 28;
+    final short = size.height < 440 || wide;
+    final controls = IconTheme(
+      data: const IconThemeData(color: Color(0xfffbefdc)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          IconButton(
+            tooltip: tr('เฟรมก่อนหน้า', 'Previous frame'),
+            onPressed: index > 0 ? () => turn(-1) : null,
+            icon: const Icon(Icons.chevron_left),
+          ),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  tr(
+                    '  เฟรม ${index + 1} / ${roll.count}  ',
+                    '  Frame ${index + 1} / ${roll.count}  ',
+                  ),
+                  style: const TextStyle(
+                    color: Color(0xffffc570),
+                    fontFamily: 'Pridi',
+                    fontWeight: FontWeight.bold,
+                    fontSize: 17,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: tr('เฟรมถัดไป', 'Next frame'),
+            onPressed: index + 1 < roll.count ? () => turn(1) : null,
+            icon: const Icon(Icons.chevron_right),
+          ),
+        ],
+      ),
+    );
     return Scaffold(
       backgroundColor: const Color(0xff231f1b),
       appBar: AppBar(
         backgroundColor: const Color(0xff231f1b),
         foregroundColor: const Color(0xfffbefdc),
+        actions: wide ? [controls] : null,
         title: Text(
           roll.label.isEmpty
               ? tr(
@@ -96,6 +141,7 @@ class _NegativeStripState extends State<NegativeStrip> {
                   'Negative roll ${widget.number}',
                 )
               : roll.label,
+          style: const TextStyle(color: Color(0xfffbefdc)),
         ),
       ),
       body: SafeArea(
@@ -155,37 +201,7 @@ class _NegativeStripState extends State<NegativeStrip> {
                 ),
               ),
             ),
-            IconTheme(
-              data: const IconThemeData(color: Color(0xfffbefdc)),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  IconButton(
-                    tooltip: tr('เฟรมก่อนหน้า', 'Previous frame'),
-                    onPressed: index > 0 ? () => turn(-1) : null,
-                    icon: const Icon(Icons.chevron_left),
-                  ),
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      tr(
-                        '  เฟรม ${index + 1} / ${roll.count}  ',
-                        '  Frame ${index + 1} / ${roll.count}  ',
-                      ),
-                      style: const TextStyle(
-                        color: Color(0xfffbefdc),
-                        fontSize: 18,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: tr('เฟรมถัดไป', 'Next frame'),
-                    onPressed: index + 1 < roll.count ? () => turn(1) : null,
-                    icon: const Icon(Icons.chevron_right),
-                  ),
-                ],
-              ),
-            ),
+            if (!wide) controls,
             if (!short)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 28),
@@ -228,7 +244,9 @@ class _NegativeFrameState extends State<_NegativeFrame> {
   @override
   Widget build(BuildContext context) => Center(
     child: AspectRatio(
-      aspectRatio: .78,
+      aspectRatio: MediaQuery.orientationOf(context) == Orientation.landscape
+          ? 1.32
+          : .78,
       child: CustomPaint(
         painter: _Stock(widget.ordinal),
         child: Padding(

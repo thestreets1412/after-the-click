@@ -18,7 +18,15 @@ enum Film {
     'นีออนสด แสงฟุ้งหลังล้าง',
     'Vivid neon, glow after development',
     0xff543971,
+  ),
+  bangkok(
+    'Bangkok 1998',
+    'แดดสีอำพัน เงาอมเขียว ใช้ทั้งม้วน',
+    'Amber sunlight, jade shadows · full roll',
+    0xffad4c28,
   );
+
+  static const standard = [natural, honey, coast, mono, sunset, nightlife];
 
   const Film(this.name, this._thai, this._english, this.ink);
   final String name;
@@ -54,6 +62,29 @@ class FilmLook {
 
   List<double> get matrix {
     final List<double> m = switch (film) {
+      // Amber highlights and raised blue-green shadows on faded stock.
+      Film.bangkok => [
+        1.12,
+        .055,
+        -.025,
+        0,
+        -4,
+        .035,
+        .91,
+        .015,
+        0,
+        10,
+        -.095,
+        .055,
+        .79,
+        0,
+        22,
+        0,
+        0,
+        0,
+        1,
+        0,
+      ],
       Film.natural => [
         1,
         0,

@@ -30,6 +30,7 @@ class _WelcomePageState extends State<WelcomePage> {
   _View view = _View.sealed;
   int index = 0;
   bool back = false;
+  final _sampleKey = GlobalKey();
   final pages = PageController(viewportFraction: .89, keepPage: false);
 
   String tr(String th, String en) => widget.english ? en : th;
@@ -85,213 +86,227 @@ class _WelcomePageState extends State<WelcomePage> {
       _View.negatives => tr('เนกาทีฟตัวอย่าง', 'Sample negatives'),
       _View.album => tr('อัลบั้มตัวอย่าง', 'Sample album'),
     };
+
+    final wide =
+        MediaQuery.orientationOf(context) == Orientation.landscape &&
+        MediaQuery.sizeOf(context).width >= 510;
+    const brand = Text(
+      'After the Click',
+      style: TextStyle(
+        fontFamily: 'serif',
+        fontStyle: FontStyle.italic,
+        fontWeight: FontWeight.bold,
+        color: rust,
+        fontSize: 19,
+      ),
+    );
+    final top = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Row(
+        children: [
+          Flexible(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              heightFactor: 1,
+              child: TextButton(
+                onPressed: widget.onLanguage,
+                child: Text(tr('English', 'ภาษาไทย')),
+              ),
+            ),
+          ),
+          if (wide)
+            const Expanded(
+              flex: 2,
+              child: FittedBox(fit: BoxFit.scaleDown, child: brand),
+            )
+          else
+            const Spacer(),
+          Flexible(
+            child: Align(
+              alignment: Alignment.centerRight,
+              heightFactor: 1,
+              child: TextButton(
+                key: const Key('welcome-done'),
+                onPressed: widget.onDone,
+                child: Text(
+                  sealed ? tr('ข้าม', 'Skip') : tr('เสร็จสิ้น', 'Done'),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    final heading = <Widget>[
+      if (!wide) ...[brand, const SizedBox(height: 10)],
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Text(
+          title,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontFamily: 'Pridi', fontSize: 29, color: ink),
+        ),
+      ),
+      SizedBox(height: wide ? 6 : 20),
+    ];
+    final preview = sealed
+        ? Semantics(
+            button: true,
+            label: tr('เปิดซองตัวอย่าง', 'Open sample envelope'),
+            child: GestureDetector(
+              onTap: () => show(_View.prints),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 30),
+                child: Transform.rotate(
+                  angle: -.04,
+                  child: const AspectRatio(
+                    aspectRatio: 1.29,
+                    child: CustomPaint(painter: SampleEnvelope()),
+                  ),
+                ),
+              ),
+            ),
+          )
+        : AspectRatio(
+            aspectRatio: 1.34,
+            child: PageView.builder(
+              key: _sampleKey,
+              controller: pages,
+              itemCount: 3,
+              onPageChanged: (i) => setState(() {
+                index = i;
+                back = false;
+              }),
+              itemBuilder: (_, i) => Padding(
+                padding: const EdgeInsets.all(7),
+                child: view == _View.negatives ? negative(i) : printCard(i),
+              ),
+            ),
+          );
+    final finish = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: SizedBox(
+        width: double.infinity,
+        child: FilledButton(
+          key: Key(sealed ? 'welcome-open' : 'welcome-finish'),
+          onPressed: sealed ? () => show(_View.prints) : widget.onDone,
+          child: Text(
+            sealed
+                ? tr('เปิดซองตัวอย่าง', 'Open sample envelope')
+                : tr('จบการทดลอง', 'Finish tour'),
+          ),
+        ),
+      ),
+    );
+    final actions = <Widget>[
+      if (sealed) ...[
+        if (!wide) const SizedBox(height: 24),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 26),
+          child: Text(
+            tr(
+              'ลองเปิดดู 3 รูปนี้ได้เลย โดยไม่ใช้ฟิล์มของคุณ',
+              'Open these three prints now. Your film stays in the bag.',
+            ),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 17,
+              fontFamily: 'Mali',
+              color: ink,
+            ),
+          ),
+        ),
+      ] else if (view == _View.album)
+        ...(wide ? <Widget>[] : album())
+      else ...[
+        Text(
+          '${index + 1} / 3   ·   ${caption(index)}',
+          style: const TextStyle(fontFamily: 'Pridi', fontSize: 16, color: ink),
+        ),
+        Text(
+          tr('ปัดซ้ายขวาเพื่อเปลี่ยนรูป', 'Swipe to browse'),
+          style: const TextStyle(color: ink),
+        ),
+        if (view == _View.prints)
+          TextButton.icon(
+            key: const Key('welcome-flip'),
+            onPressed: flip,
+            icon: const Icon(Icons.flip),
+            label: Text(flipLabel),
+          ),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            OutlinedButton(
+              key: const Key('welcome-negative'),
+              onPressed: () =>
+                  show(view == _View.prints ? _View.negatives : _View.prints),
+              child: Text(
+                view == _View.prints
+                    ? tr('ส่องเนกาทีฟ', 'See negatives')
+                    : tr('ดูรูปในซอง', 'See prints'),
+              ),
+            ),
+            OutlinedButton(
+              key: const Key('welcome-album'),
+              onPressed: () => show(_View.album),
+              child: Text(tr('เปิดอัลบั้ม', 'Open album')),
+            ),
+          ],
+        ),
+      ],
+      if (wide) Padding(padding: const EdgeInsets.only(top: 10), child: finish),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
+        child: Text(
+          tr(
+            'ฟิล์มจริงถ่ายได้ม้วนละ 12 รูป เมื่อส่งล้างแล้ว ปกติรอ 48 ชั่วโมงจึงเปิดซองที่แล็บได้',
+            'Each roll holds 12 shots. After you send it to the lab, your prints normally take 48 hours to develop.',
+          ),
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 15, height: 1.5, color: ink),
+        ),
+      ),
+      if (!wide) finish,
+    ];
+    final scroll = SingleChildScrollView(
+      key: ValueKey(view == _View.album ? 'album' : 'samples'),
+      padding: EdgeInsets.symmetric(vertical: wide ? 4 : 20),
+      child: Column(
+        children: [
+          ...heading,
+          if (!wide && view != _View.album) preview,
+          ...actions,
+        ],
+      ),
+    );
     return Scaffold(
       backgroundColor: const Color(0xfffbefdc),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 510),
+            constraints: BoxConstraints(maxWidth: wide ? 980 : 510),
             child: Column(
               children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Row(
-                    children: [
-                      TextButton(
-                        onPressed: widget.onLanguage,
-                        child: Text(tr('English', 'ภาษาไทย')),
-                      ),
-                      const Spacer(),
-                      Flexible(
-                        child: TextButton(
-                          key: const Key('welcome-done'),
-                          onPressed: widget.onDone,
-                          child: Text(
-                            sealed
-                                ? tr('ข้าม', 'Skip')
-                                : tr('เสร็จสิ้น', 'Done'),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                top,
                 Expanded(
-                  child: SingleChildScrollView(
-                    key: ValueKey(view == _View.album ? 'album' : 'samples'),
-                    padding: const EdgeInsets.symmetric(vertical: 20),
-                    child: Column(
-                      children: [
-                        const Text(
-                          'After the Click',
-                          style: TextStyle(
-                            fontFamily: 'serif',
-                            fontStyle: FontStyle.italic,
-                            fontWeight: FontWeight.bold,
-                            color: rust,
-                            fontSize: 19,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: Text(
-                            title,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontFamily: 'Pridi',
-                              fontSize: 29,
-                              color: ink,
+                  child: wide
+                      ? Row(
+                          children: [
+                            Expanded(
+                              flex: 6,
+                              child: view == _View.album
+                                  ? SingleChildScrollView(
+                                      child: Column(children: album()),
+                                    )
+                                  : Center(child: preview),
                             ),
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        if (sealed) ...[
-                          Semantics(
-                            button: true,
-                            label: tr(
-                              'เปิดซองตัวอย่าง',
-                              'Open sample envelope',
-                            ),
-                            child: GestureDetector(
-                              onTap: () => show(_View.prints),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 30,
-                                ),
-                                child: Transform.rotate(
-                                  angle: -.04,
-                                  child: const AspectRatio(
-                                    aspectRatio: 1.29,
-                                    child: CustomPaint(
-                                      painter: SampleEnvelope(),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 26),
-                            child: Text(
-                              tr(
-                                'ลองเปิดดู 3 รูปนี้ได้เลย โดยไม่ใช้ฟิล์มของคุณ',
-                                'Open these three prints now. Your film stays in the bag.',
-                              ),
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontFamily: 'Mali',
-                                color: ink,
-                              ),
-                            ),
-                          ),
-                        ] else if (view == _View.album)
-                          ...album()
-                        else ...[
-                          AspectRatio(
-                            aspectRatio: 1.34,
-                            child: PageView.builder(
-                              controller: pages,
-                              itemCount: 3,
-                              onPageChanged: (i) => setState(() {
-                                index = i;
-                                back = false;
-                              }),
-                              itemBuilder: (_, i) => Padding(
-                                padding: const EdgeInsets.all(7),
-                                child: view == _View.negatives
-                                    ? negative(i)
-                                    : printCard(i),
-                              ),
-                            ),
-                          ),
-                          Text(
-                            '${index + 1} / 3   ·   ${caption(index)}',
-                            style: const TextStyle(
-                              fontFamily: 'Pridi',
-                              fontSize: 16,
-                              color: ink,
-                            ),
-                          ),
-                          Text(
-                            tr('ปัดซ้ายขวาเพื่อเปลี่ยนรูป', 'Swipe to browse'),
-                            style: const TextStyle(color: ink),
-                          ),
-                          if (view == _View.prints)
-                            TextButton.icon(
-                              key: const Key('welcome-flip'),
-                              onPressed: flip,
-                              icon: const Icon(Icons.flip),
-                              label: Text(flipLabel),
-                            ),
-                          Wrap(
-                            alignment: WrapAlignment.center,
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              OutlinedButton(
-                                key: const Key('welcome-negative'),
-                                onPressed: () => show(
-                                  view == _View.prints
-                                      ? _View.negatives
-                                      : _View.prints,
-                                ),
-                                child: Text(
-                                  view == _View.prints
-                                      ? tr('ส่องเนกาทีฟ', 'See negatives')
-                                      : tr('ดูรูปในซอง', 'See prints'),
-                                ),
-                              ),
-                              OutlinedButton(
-                                key: const Key('welcome-album'),
-                                onPressed: () => show(_View.album),
-                                child: Text(tr('เปิดอัลบั้ม', 'Open album')),
-                              ),
-                            ],
-                          ),
-                        ],
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
-                          child: Text(
-                            tr(
-                              'ฟิล์มจริงถ่ายได้ม้วนละ 12 รูป เมื่อส่งล้างแล้ว ปกติรอ 48 ชั่วโมงจึงเปิดซองที่แล็บได้',
-                              'Each roll holds 12 shots. After you send it to the lab, your prints normally take 48 hours to develop.',
-                            ),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 15,
-                              height: 1.5,
-                              color: ink,
-                            ),
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          child: SizedBox(
-                            width: double.infinity,
-                            child: FilledButton(
-                              key: Key(
-                                sealed ? 'welcome-open' : 'welcome-finish',
-                              ),
-                              onPressed: sealed
-                                  ? () => show(_View.prints)
-                                  : widget.onDone,
-                              child: Text(
-                                sealed
-                                    ? tr(
-                                        'เปิดซองตัวอย่าง',
-                                        'Open sample envelope',
-                                      )
-                                    : tr('จบการทดลอง', 'Finish tour'),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                            Expanded(flex: 5, child: scroll),
+                          ],
+                        )
+                      : scroll,
                 ),
               ],
             ),

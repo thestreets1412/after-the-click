@@ -8,6 +8,8 @@ export 'src/files.dart' show AssetCorrupt;
 export 'src/lab.dart'
     show
         LocalLab,
+        CameraCollection,
+        CollectionInfo,
         BookPage,
         BookLayout,
         BookStorage,

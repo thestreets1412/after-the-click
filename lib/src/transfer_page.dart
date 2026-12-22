@@ -7,6 +7,8 @@ import 'language.dart';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'studio_panels.dart';
+import 'studio_sheet.dart';
 import 'bluetooth_link.dart';
 import 'lab.dart';
 import 'post_office.dart';
@@ -373,10 +375,9 @@ class _TransferPageState extends State<TransferPage> {
     body: SafeArea(
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: ListView(
-            padding: const EdgeInsets.all(24),
-            children: [
+          constraints: const BoxConstraints(maxWidth: 980),
+          child: StudioPanels(
+            summary: [
               if (!active && sending)
                 _preview()
               else
@@ -418,6 +419,8 @@ class _TransferPageState extends State<TransferPage> {
                         ),
                 ),
               const SizedBox(height: 14),
+            ],
+            actions: [
               if (!active && !sending)
                 FutureBuilder<String>(
                   future: destination,
@@ -508,34 +511,46 @@ class _TransferPageState extends State<TransferPage> {
                               }
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: 16),
-                                child: DropdownButtonFormField<String>(
-                                  initialValue: selected,
-                                  isExpanded: true,
-                                  decoration: InputDecoration(
-                                    labelText: tr('ผู้รับ', 'Recipient'),
-                                    border: OutlineInputBorder(),
-                                  ),
-                                  items: [
-                                    DropdownMenuItem(
-                                      value: '',
-                                      child: Text(
-                                        tr(
-                                          'ค้นหาเพื่อนใกล้ตัว',
-                                          'Find a nearby friend',
-                                        ),
+                                child: StudioChoice(
+                                  leading: const Icon(Icons.person_outline),
+                                  title:
+                                      names[selected] ??
+                                      tr(
+                                        'ค้นหาเพื่อนใกล้ตัว',
+                                        'Find a nearby friend',
                                       ),
-                                    ),
-                                    for (final entry in names.entries)
-                                      DropdownMenuItem(
-                                        value: entry.key,
-                                        child: Text(
-                                          entry.value,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                  ],
-                                  onChanged: (v) =>
-                                      setState(() => selected = v ?? ''),
+                                  detail: tr('ผู้รับ', 'Recipient'),
+                                  trailing: const Icon(Icons.unfold_more),
+                                  onTap: () async {
+                                    final next = await studioSheet<String>(
+                                      context,
+                                      title: tr('ผู้รับ', 'Recipient'),
+                                      icon: Icons.contacts_outlined,
+                                      content: (sheet) => [
+                                        for (final entry in {
+                                          '': tr(
+                                            'ค้นหาเพื่อนใกล้ตัว',
+                                            'Find a nearby friend',
+                                          ),
+                                          ...names,
+                                        }.entries)
+                                          StudioChoice(
+                                            leading: Icon(
+                                              entry.key.isEmpty
+                                                  ? Icons.bluetooth_searching
+                                                  : Icons.person_outline,
+                                            ),
+                                            title: entry.value,
+                                            selected: selected == entry.key,
+                                            onTap: () =>
+                                                Navigator.pop(sheet, entry.key),
+                                          ),
+                                      ],
+                                    );
+                                    if (mounted && next != null) {
+                                      setState(() => selected = next);
+                                    }
+                                  },
                                 ),
                               );
                             },

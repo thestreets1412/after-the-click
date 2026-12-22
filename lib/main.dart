@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import 'after_the_click.dart';
 import 'src/camera_app.dart';
+import 'src/studio_theme.dart';
 import 'src/language.dart';
 import 'src/camera_device.dart';
 
@@ -55,16 +56,21 @@ class _LabStartupState extends State<LabStartup> {
           }
           return MaterialApp(
             debugShowCheckedModeBanner: false,
-            theme: ThemeData.dark(),
+            theme: studioTheme(),
             home: Scaffold(
-              backgroundColor: const Color(0xff191916),
               body: Center(
                 child: snapshot.hasError
-                    ? Padding(
+                    ? SingleChildScrollView(
                         padding: const EdgeInsets.all(28),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            const Icon(
+                              Icons.photo_library_outlined,
+                              size: 42,
+                              color: Color(0xff953a21),
+                            ),
+                            const SizedBox(height: 16),
                             Text(
                               tr(
                                 'เปิดที่เก็บรูปไม่ได้ กรุณาตรวจพื้นที่ว่างแล้วลองอีกครั้ง',

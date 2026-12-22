@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqlite3/sqlite3.dart' show SqliteException;
 
+import 'bangkok_art.dart';
 import 'contact_sheet.dart';
 import 'domain.dart';
 import 'files.dart';
@@ -101,6 +102,7 @@ class _LabPanelState extends State<LabPanel> {
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         backgroundColor: const Color(0xfffff3d9),
         icon: const Icon(
           Icons.mark_email_read_outlined,
@@ -110,29 +112,27 @@ class _LabPanelState extends State<LabPanel> {
           tr('ถึงฉันในวันนี้', 'To my future self'),
           style: const TextStyle(color: Color(0xff432e22)),
         ),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                '${sent.day} / ${sent.month} / ${sent.year}',
-                style: const TextStyle(
-                  color: Color(0xff964932),
-                  letterSpacing: 1.2,
-                ),
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '${sent.day} / ${sent.month} / ${sent.year}',
+              style: const TextStyle(
+                color: Color(0xff964932),
+                letterSpacing: 1.2,
               ),
-              const Divider(color: Color(0xffc9b491)),
-              Text(
-                roll.letter,
-                style: const TextStyle(
-                  color: Color(0xff432e22),
-                  fontSize: 18,
-                  height: 1.65,
-                ),
+            ),
+            const Divider(color: Color(0xffc9b491)),
+            Text(
+              roll.letter,
+              style: const TextStyle(
+                color: Color(0xff432e22),
+                fontSize: 18,
+                height: 1.65,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
         actions: [
           FilledButton(
@@ -183,6 +183,7 @@ class _LabPanelState extends State<LabPanel> {
     final yes = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         title: Text(
           tr(
             'ทิ้งเนกาทีฟม้วนที่ $number?',
@@ -264,6 +265,10 @@ class _LabPanelState extends State<LabPanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (roll.bangkok) ...[
+            const BangkokArt(envelope: true),
+            const SizedBox(height: 12),
+          ],
           Row(
             children: [
               Container(
@@ -447,61 +452,101 @@ class _LabPanelState extends State<LabPanel> {
         .toList();
     final target = items.indexWhere((pair) => pair.$2.id == widget.target);
     if (target > 0) items.insert(0, items.removeAt(target));
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          tr('ห้องล้างฟิล์ม', 'Photo lab'),
-          style: Theme.of(context).textTheme.headlineMedium,
+    final headline = Text(
+      tr('ห้องล้างฟิล์ม', 'Photo lab'),
+      style: Theme.of(context).textTheme.headlineMedium,
+    );
+    final toggle = SwitchListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+      tileColor: const Color(0xfff5e8cd),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      title: Text(
+        tr('แจ้งเมื่อซองพร้อมรับ', 'Notify me when prints are ready'),
+        style: const TextStyle(
+          fontFamily: 'Pridi',
+          fontSize: 16,
+          color: Color(0xff36534a),
         ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(
-            tr('แจ้งเมื่อซองพร้อมรับ', 'Notify me when prints are ready'),
-          ),
-          value: widget.enabled,
-          onChanged: busy ? null : widget.onToggle,
-        ),
-        if (widget.notificationError)
-          Text(
-            tr(
-              'แจ้งเตือนไม่ได้ ตรวจเวลารับได้ที่แล็บ',
-              'Notifications unavailable. Check pickup times here.',
+      ),
+      value: widget.enabled,
+      onChanged: busy ? null : widget.onToggle,
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (constraints.maxWidth >= 550)
+              Row(
+                children: [
+                  Expanded(child: headline),
+                  const SizedBox(width: 16),
+                  Expanded(flex: 2, child: toggle),
+                ],
+              )
+            else ...[
+              headline,
+              const SizedBox(height: 6),
+              toggle,
+            ],
+            const SizedBox(height: 8),
+            if (widget.notificationError)
+              Text(
+                tr(
+                  'แจ้งเตือนไม่ได้ ตรวจเวลารับได้ที่แล็บ',
+                  'Notifications unavailable. Check pickup times here.',
+                ),
+              ),
+            Text(
+              tr(
+                'กล่องเนกาทีฟ ${widget.negatives.length}/${lab.boxSize} ม้วน',
+                'Negative box · ${widget.negatives.length}/${lab.boxSize} rolls',
+              ),
             ),
-          ),
-        Text(
-          tr(
-            'กล่องเนกาทีฟ ${widget.negatives.length}/${lab.boxSize} ม้วน',
-            'Negative box · ${widget.negatives.length}/${lab.boxSize} rolls',
-          ),
-        ),
-        if (_working) const LinearProgressIndicator(),
-        if (items.isEmpty)
-          Padding(
-            padding: EdgeInsets.symmetric(vertical: 40),
-            child: Column(
-              children: [
-                Icon(
-                  Icons.markunread_mailbox_outlined,
-                  size: 52,
-                  color: Color(0xffac3818),
+            if (_working) const LinearProgressIndicator(),
+            if (items.isEmpty)
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: 40),
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.markunread_mailbox_outlined,
+                      size: 52,
+                      color: Color(0xffac3818),
+                    ),
+                    SizedBox(height: 14),
+                    Text(
+                      tr('ยังไม่มีม้วนที่ส่งล้าง', 'No rolls at the lab yet'),
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      tr(
+                        'ถ่ายไว้สักรูป แล้วส่งม้วนแรกมาที่นี่',
+                        'Take a photo and send your first roll here.',
+                      ),
+                    ),
+                  ],
                 ),
-                SizedBox(height: 14),
-                Text(
-                  tr('ยังไม่มีม้วนที่ส่งล้าง', 'No rolls at the lab yet'),
-                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
-                ),
-                Text(
-                  tr(
-                    'ถ่ายไว้สักรูป แล้วส่งม้วนแรกมาที่นี่',
-                    'Take a photo and send your first roll here.',
-                  ),
-                ),
-              ],
-            ),
-          ),
-        for (final (index, roll) in items) _roll(index + 1, roll),
-      ],
+              ),
+            if (items.length > 1 && constraints.maxWidth >= 640)
+              Wrap(
+                spacing: 12,
+                children: [
+                  for (final (index, roll) in items)
+                    SizedBox(
+                      width: (constraints.maxWidth - 12) / 2,
+                      child: _roll(index + 1, roll),
+                    ),
+                ],
+              )
+            else
+              for (final (index, roll) in items) _roll(index + 1, roll),
+          ],
+        );
+      },
     );
   }
 }

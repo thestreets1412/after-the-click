@@ -10,6 +10,7 @@ final class Roll {
     required this.state,
     required this.count,
     this.quickDevelopment = false,
+    this.bangkok = false,
     this.label = '',
     DateTime? openAtUtc,
     this.letter = '',
@@ -52,6 +53,7 @@ final class Roll {
   // SQLite keeps the original 48-hour timestamp across build switches.
   final DateTime? storedDeadline;
   final bool quickDevelopment;
+  final bool bangkok;
   static const quickTime = Duration(minutes: 2);
   DateTime? get readyAtUtc {
     final developed = quickDevelopment
@@ -72,6 +74,7 @@ final class Roll {
     final next = count + 1;
     return Roll(
       quickDevelopment: quickDevelopment,
+      bangkok: bangkok,
       label: label,
       id: id,
       state: next == exposures ? RollState.full : RollState.shooting,
@@ -85,6 +88,7 @@ final class Roll {
     final submitted = clock.now().toUtc();
     return Roll(
       quickDevelopment: quickDevelopment,
+      bangkok: bangkok,
       label: label,
       id: id,
       state: RollState.developing,
@@ -124,6 +128,7 @@ final class Roll {
     openAtUtc: openAtUtc,
     letter: letter,
     quickDevelopment: quickDevelopment,
+    bangkok: bangkok,
     label: label,
   );
 }

@@ -1,9 +1,12 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
 import 'lab.dart';
 import 'language.dart';
+import 'photo_desk.dart';
+import 'studio_sheet.dart';
 
 class MemoryBook extends StatefulWidget {
   const MemoryBook({super.key, required this.lab, required this.album});
@@ -18,11 +21,24 @@ const _paper = Color(0xfff6e6c8);
 const _ink = Color(0xff3c332a);
 const _rust = Color(0xff9d391f);
 
-class _MemoryBookState extends State<MemoryBook> {
+class _MemoryBookState extends State<MemoryBook>
+    with SingleTickerProviderStateMixin {
   List<BookPage> pages = [];
   List<AlbumPrintInfo> photos = [];
   bool busy = true, failed = false, suggested = false;
   int index = 0;
+  late final _turnProgress = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 340),
+  );
+  int _direction = 0;
+  double _drag = 0;
+
+  @override
+  void dispose() {
+    _turnProgress.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -60,7 +76,7 @@ class _MemoryBookState extends State<MemoryBook> {
   }
 
   Future<void> _save(List<BookPage> next, int at) async {
-    if (busy) return;
+    if (busy || _direction != 0) return;
     setState(() => busy = true);
     try {
       await widget.lab.saveBook(widget.album.id, next);
@@ -90,6 +106,7 @@ class _MemoryBookState extends State<MemoryBook> {
   }
 
   Future<void> _edit({bool add = false}) async {
+    if (_direction != 0) return;
     final updated = await Navigator.push<BookPage>(
       context,
       MaterialPageRoute(
@@ -116,10 +133,121 @@ class _MemoryBookState extends State<MemoryBook> {
 
   void _turn(int delta) {
     final next = index + delta;
-    if (!busy && next >= 0 && next < pages.length) setState(() => index = next);
+    if (busy || _direction != 0 || next < 0 || next >= pages.length) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      setState(() => index = next);
+      return;
+    }
+    setState(() => _direction = delta);
+    _settle(true);
   }
 
+  Future<void> _settle(bool commit) async {
+    _drag = 0;
+    if (_direction == 0 || _turnProgress.isAnimating) return;
+    // A finger can leave the page at any angle. Continue from that exact
+    // angle, or return the same sheet to its original position on cancellation.
+    await _turnProgress.animateTo(commit ? 1 : 0, curve: Curves.easeOutCubic);
+    if (!mounted) return;
+    setState(() {
+      if (commit) index += _direction;
+      _direction = 0;
+      _turnProgress.value = 0;
+    });
+  }
+
+  void _dragPage(DragUpdateDetails details, double width) {
+    if (_turnProgress.isAnimating) return;
+    _drag += details.delta.dx;
+    if (MediaQuery.disableAnimationsOf(context)) return;
+    final direction = _drag < 0 ? 1 : -1;
+    if (index + direction < 0 || index + direction >= pages.length) {
+      _drag = 0;
+      _turnProgress.value = 0;
+      return;
+    }
+    if (_direction != direction) setState(() => _direction = direction);
+    final fraction = (_drag.abs() / width).clamp(0.0, 1.0);
+    _turnProgress.value = direction > 0
+        ? 2 * math.acos(1 - fraction) / math.pi
+        : 2 * math.asin(fraction) / math.pi;
+  }
+
+  void _releasePage(DragEndDetails details) {
+    if (_turnProgress.isAnimating) return;
+    final speed = details.velocity.pixelsPerSecond.dx;
+    final distance = speed.abs() > 220 ? speed : _drag;
+    if (_direction == 0) {
+      _drag = 0;
+      if (distance.abs() > 40) _turn(distance < 0 ? 1 : -1);
+      return;
+    }
+    _settle(speed.abs() > 220 ? speed * _direction < 0 : distance.abs() > 64);
+  }
+
+  Widget _leaf(int number, bool turning) => AnimatedBuilder(
+    key: ValueKey('book-leaf-$number'),
+    animation: _turnProgress,
+    child: RepaintBoundary(
+      child: _Sheet(lab: widget.lab, page: pages[number], number: number + 1),
+    ),
+    builder: (context, sheet) {
+      final lift = _direction < 0
+          ? 1 - _turnProgress.value
+          : _turnProgress.value;
+      final angle = turning ? lift * math.pi / 2 : 0.0;
+      final shade = turning ? lift * .26 : (1 - lift) * .20;
+      return Transform(
+        alignment: Alignment.centerLeft,
+        transform: Matrix4.identity()
+          ..setEntry(3, 2, -.00045)
+          ..rotateY(-angle),
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                const Color(0xff412510).withValues(alpha: shade),
+                const Color(0xfffff3ce)
+                    .withValues(alpha: turning ? shade * .45 : 0),
+                const Color(0xff412510).withValues(alpha: shade * .55),
+              ],
+            ),
+          ),
+          child: sheet,
+        ),
+      );
+    },
+  );
+
+  Widget _spread() => LayoutBuilder(
+    builder: (context, constraints) => GestureDetector(
+      key: const ValueKey('book-spread'),
+      behavior: HitTestBehavior.opaque,
+      onHorizontalDragUpdate: (d) => _dragPage(d, constraints.maxWidth),
+      onHorizontalDragEnd: _releasePage,
+      onHorizontalDragCancel: () => _settle(false),
+      child: MediaQuery.disableAnimationsOf(context)
+          ? _leaf(index, true)
+          : AnimatedSize(
+              alignment: Alignment.topCenter,
+              duration: const Duration(milliseconds: 170),
+              curve: Curves.easeOut,
+              clipBehavior: Clip.none,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  if (_direction > 0) _leaf(index + 1, false),
+                  _leaf(index, _direction >= 0),
+                  if (_direction < 0) _leaf(index - 1, true),
+                ],
+              ),
+            ),
+    ),
+  );
+
   Future<void> _arrange(int delta) async {
+    if (_direction != 0) return;
     final target = index + delta;
     final next = [...pages];
     if (delta == 0) {
@@ -186,7 +314,7 @@ class _MemoryBookState extends State<MemoryBook> {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
+            constraints: const BoxConstraints(maxWidth: 1100),
             child: busy
                 ? const CircularProgressIndicator()
                 : failed
@@ -194,10 +322,12 @@ class _MemoryBookState extends State<MemoryBook> {
                     onPressed: _load,
                     child: Text(tr('โหลดสมุดอีกครั้ง', 'Retry opening book')),
                   )
-                : ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
-                    children: [
-                      if (pages.isNotEmpty) ...[
+                : PhotoDesk(
+                    maxWidth: 520,
+                    scrollPreview: true,
+                    preview: pages.isEmpty ? null : _spread(),
+                    before: [
+                      if (pages.isNotEmpty)
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
@@ -227,18 +357,9 @@ class _MemoryBookState extends State<MemoryBook> {
                             ),
                           ],
                         ),
-                        GestureDetector(
-                          onHorizontalDragEnd: (d) {
-                            if (d.velocity.pixelsPerSecond.dx.abs() > 70) {
-                              _turn(d.velocity.pixelsPerSecond.dx < 0 ? 1 : -1);
-                            }
-                          },
-                          child: _Sheet(
-                            lab: widget.lab,
-                            page: pages[index],
-                            number: index + 1,
-                          ),
-                        ),
+                    ],
+                    after: [
+                      if (pages.isNotEmpty) ...[
                         if (suggested)
                           Padding(
                             padding: const EdgeInsets.only(top: 16),
@@ -332,58 +453,119 @@ class _EditorState extends State<_Editor> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      clipBehavior: Clip.antiAlias,
+      backgroundColor: studioCream,
+      constraints: const BoxConstraints(maxWidth: 940),
       builder: (ctx) => SafeArea(
         child: SizedBox(
-          height: MediaQuery.sizeOf(ctx).height * .68,
+          height:
+              MediaQuery.sizeOf(ctx).height *
+              (MediaQuery.orientationOf(ctx) == Orientation.landscape
+                  ? .94
+                  : .68),
           child: Column(
             children: [
-              ListTile(
-                title: Text(tr('เลือกรูปจากอัลบั้ม', 'Choose a print')),
-                subtitle: Text(
-                  tr(
-                    'แตะรูปที่อยู่ในหน้านี้เพื่อสลับที่',
-                    'Pick a print already on this page to swap places.',
-                  ),
-                ),
-              ),
               Expanded(
-                child: GridView.builder(
-                  padding: const EdgeInsets.all(12),
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 145,
-                    mainAxisSpacing: 8,
-                    crossAxisSpacing: 8,
-                  ),
-                  itemCount: widget.photos.length,
-                  itemBuilder: (_, i) {
-                    final id = widget.photos[i].print.id;
-                    final at = ids.indexOf(id);
-                    return InkWell(
-                      key: ValueKey('book-choice-$id'),
-                      onTap: () => Navigator.pop(ctx, id),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          _Photo(
-                            key: ValueKey(id),
-                            id: id,
-                            lab: widget.lab,
-                            thumb: true,
+                child: CustomScrollView(
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: ColoredBox(
+                        color: studioPetrol,
+                        child: ListTile(
+                          leading: const Icon(
+                            Icons.collections_outlined,
+                            color: Color(0xffffc16b),
                           ),
-                          if (at >= 0)
-                            Align(
-                              alignment: Alignment.topRight,
-                              child: CircleAvatar(
-                                radius: 14,
-                                backgroundColor: _rust,
-                                foregroundColor: Colors.white,
-                                child: Text('${at + 1}'),
+                          title: Text(
+                            tr('เลือกรูปจากอัลบั้ม', 'Choose a print'),
+                            style: const TextStyle(
+                              fontFamily: 'Pridi',
+                              color: studioCream,
+                              fontSize: 18,
+                            ),
+                          ),
+                          subtitle: Text(
+                            tr(
+                              'แตะรูปที่อยู่ในหน้านี้เพื่อสลับที่',
+                              'Pick a print already on this page to swap places.',
+                            ),
+                            style: const TextStyle(color: studioCream),
+                          ),
+                          trailing: IconButton(
+                            tooltip: tr('ปิด', 'Close'),
+                            color: studioCream,
+                            onPressed: () => Navigator.pop(ctx),
+                            icon: const Icon(Icons.close),
+                          ),
+                        ),
+                      ),
+                    ),
+                    SliverPadding(
+                      padding: const EdgeInsets.all(12),
+                      sliver: SliverGrid.builder(
+                        gridDelegate:
+                            const SliverGridDelegateWithMaxCrossAxisExtent(
+                              maxCrossAxisExtent: 145,
+                              mainAxisSpacing: 8,
+                              crossAxisSpacing: 8,
+                            ),
+                        itemCount: widget.photos.length,
+                        itemBuilder: (_, i) {
+                          final id = widget.photos[i].print.id;
+                          final at = ids.indexOf(id);
+                          return Semantics(
+                            selected: at >= 0,
+                            button: true,
+                            label: tr('รูปที่ ${i + 1}', 'Print ${i + 1}'),
+                            child: InkWell(
+                              key: ValueKey('book-choice-$id'),
+                              onTap: () => Navigator.pop(ctx, id),
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  border: Border.all(
+                                    color: at >= 0
+                                        ? _rust
+                                        : const Color(0xffc7b594),
+                                    width: at >= 0 ? 3 : 1,
+                                  ),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    5,
+                                    5,
+                                    5,
+                                    10,
+                                  ),
+                                  child: Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      _Photo(
+                                        key: ValueKey(id),
+                                        id: id,
+                                        lab: widget.lab,
+                                        thumb: true,
+                                      ),
+                                      if (at >= 0)
+                                        Align(
+                                          alignment: Alignment.topRight,
+                                          child: CircleAvatar(
+                                            radius: 14,
+                                            backgroundColor: _rust,
+                                            foregroundColor: Colors.white,
+                                            child: Text('${at + 1}'),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
-                        ],
+                          );
+                        },
                       ),
-                    );
-                  },
+                    ),
+                  ],
                 ),
               ),
               if (slot < ids.length)
@@ -435,10 +617,11 @@ class _EditorState extends State<_Editor> {
     body: SafeArea(
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-            children: [
+          constraints: const BoxConstraints(maxWidth: 1100),
+          child: PhotoDesk(
+            maxWidth: 520,
+            scrollPreview: true,
+            before: [
               Wrap(
                 spacing: 6,
                 alignment: WrapAlignment.center,
@@ -462,12 +645,14 @@ class _EditorState extends State<_Editor> {
                 ],
               ),
               const SizedBox(height: 12),
-              _Sheet(
-                lab: widget.lab,
-                page: (layout: layout, printIds: ids, caption: ''),
-                number: widget.number,
-                onPick: _pick,
-              ),
+            ],
+            preview: _Sheet(
+              lab: widget.lab,
+              page: (layout: layout, printIds: ids, caption: ''),
+              number: widget.number,
+              onPick: _pick,
+            ),
+            after: [
               const SizedBox(height: 16),
               TextFormField(
                 initialValue: caption,
@@ -476,7 +661,6 @@ class _EditorState extends State<_Editor> {
                 maxLength: 160,
                 decoration: InputDecoration(
                   labelText: tr('คำบรรยาย', 'Caption'),
-                  border: const OutlineInputBorder(),
                 ),
                 onChanged: (s) => caption = s,
               ),

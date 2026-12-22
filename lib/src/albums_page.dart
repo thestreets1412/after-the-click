@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'bangkok_art.dart';
 import 'export_print.dart';
 import 'lab.dart';
 import 'memories.dart';
@@ -9,6 +10,9 @@ import 'memory_book.dart';
 import 'negative_strip.dart' show editName;
 import 'language.dart';
 import 'print_viewer.dart';
+import 'studio_sheet.dart';
+import 'studio_panels.dart';
+import 'postcard.dart';
 
 Future<String?> showCreateAlbumDialog(BuildContext context, LocalLab lab) =>
     showDialog<String>(
@@ -94,11 +98,66 @@ class AlbumsPage extends StatefulWidget {
 }
 
 class _AlbumsPageState extends State<AlbumsPage> {
-  late Future<List<AlbumInfo>> albums = widget.lab.albums();
+  late Future<List<AlbumInfo>> albums = _load();
+  Set<String> covers = {};
+
+  Future<List<AlbumInfo>> _load() async {
+    final current = await widget.lab.bangkokCovers();
+    final items = await widget.lab.albums();
+    covers = current;
+    return items;
+  }
 
   void _refresh() => setState(() {
-    albums = widget.lab.albums();
+    albums = _load();
   });
+
+  Future<void> _chooseCover(AlbumInfo album) async {
+    final owned = (await widget.lab.collection()).unlocked;
+    if (!mounted) return;
+    final selected = covers.contains(album.id);
+    final enabled = await studioSheet<bool>(
+      context,
+      title: album.title,
+      icon: Icons.photo_album_outlined,
+      content: (ctx) => [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.photo_album_outlined),
+          title: Text(tr('ปกเดิม', 'Classic cover')),
+          trailing: !selected ? const Icon(Icons.check) : null,
+          onTap: () => Navigator.pop(ctx, false),
+        ),
+        const BangkokArt(),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Bangkok 1998'),
+          subtitle: Text(
+            owned
+                ? tr(
+                    'ปกสะสม · ใช้ได้ทุกอัลบั้ม',
+                    'Collection cover · Available for all albums',
+                  )
+                : tr(
+                    'ดูชุดทดลองได้ที่ร้านฟิล์ม',
+                    'Preview the pack in the film shop',
+                  ),
+          ),
+          trailing: Icon(
+            !owned
+                ? Icons.lock_outline
+                : selected
+                ? Icons.check
+                : Icons.arrow_forward,
+          ),
+          onTap: owned ? () => Navigator.pop(ctx, true) : null,
+        ),
+      ],
+    );
+    if (enabled != null && enabled != selected) {
+      await widget.lab.setBangkokCover(album.id, enabled);
+    }
+  }
 
   Future<void> _create() async {
     final id = await showCreateAlbumDialog(context, widget.lab);
@@ -107,7 +166,9 @@ class _AlbumsPageState extends State<AlbumsPage> {
 
   Future<void> _manage(AlbumInfo album, String action) async {
     try {
-      if (action == 'rename') {
+      if (action == 'cover') {
+        await _chooseCover(album);
+      } else if (action == 'rename') {
         final title = await editName(
           context,
           tr('เปลี่ยนชื่ออัลบั้ม', 'Rename album'),
@@ -202,6 +263,58 @@ class _AlbumsPageState extends State<AlbumsPage> {
               if (snapshot.hasError) return _Retry(_refresh);
               if (!snapshot.hasData) return const CircularProgressIndicator();
               final items = snapshot.requireData;
+              final create = FilledButton.icon(
+                onPressed: _create,
+                icon: const Icon(Icons.add),
+                label: Text(tr('สร้างอัลบั้ม', 'Create album')),
+              );
+              if (items.isEmpty) {
+                return Center(
+                  child: StudioPanels(
+                    summary: [
+                      Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 280),
+                          child: Transform.rotate(
+                            angle: -.045,
+                            child: Material(
+                              color: const Color(0xfffffcf0),
+                              elevation: 3,
+                              shadowColor: const Color(0x66292621),
+                              child: const Padding(
+                                padding: EdgeInsets.fromLTRB(7, 7, 7, 17),
+                                child: AspectRatio(
+                                  aspectRatio: 350 / 232,
+                                  child: CustomPaint(
+                                    painter: Postcard(camera: false),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                    actions: [
+                      const SizedBox(height: 12),
+                      Text(
+                        tr('อัลบั้มแรกของคุณ', 'Your first album'),
+                        style: Theme.of(context).appBarTheme.titleTextStyle,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        tr(
+                          'ยังไม่มีอัลบั้ม เมื่อเปิดซองแล้ว คุณสามารถย้ายรูปมาเก็บที่นี่ได้',
+                          'Open an envelope to move prints into your first album.',
+                        ),
+                      ),
+
+                      const SizedBox(height: 20),
+                      create,
+                    ],
+                  ),
+                );
+              }
               return ListView.separated(
                 padding: const EdgeInsets.all(20),
                 itemCount: items.length + 1,
@@ -211,57 +324,49 @@ class _AlbumsPageState extends State<AlbumsPage> {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        FilledButton.icon(
-                          onPressed: _create,
-                          icon: const Icon(Icons.add),
-                          label: Text(tr('สร้างอัลบั้ม', 'Create album')),
+                        create,
+                        const SizedBox(height: 10),
+                        OutlinedButton.icon(
+                          icon: const Icon(Icons.history),
+                          label: Text(tr('ย้อนดูความทรงจำ', 'Memories')),
+                          onPressed: () async {
+                            await Navigator.push<void>(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => MemoriesPage(lab: widget.lab),
+                              ),
+                            );
+                            if (mounted) _refresh();
+                          },
                         ),
-                        if (items.isNotEmpty) ...[
-                          const SizedBox(height: 10),
-                          OutlinedButton.icon(
-                            icon: const Icon(Icons.history),
-                            label: Text(tr('ย้อนดูความทรงจำ', 'Memories')),
-                            onPressed: () async {
-                              await Navigator.push<void>(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => MemoriesPage(lab: widget.lab),
-                                ),
-                              );
-                              if (mounted) _refresh();
-                            },
-                          ),
-                        ],
                         const SizedBox(height: 24),
-                        if (items.isEmpty)
-                          Text(
-                            tr(
-                              'ยังไม่มีอัลบั้ม เมื่อเปิดซองแล้ว คุณสามารถย้ายรูปมาเก็บที่นี่ได้',
-                              'Open an envelope to move prints into your first album.',
-                            ),
-                          ),
                       ],
                     );
                   }
                   final album = items[index - 1];
                   final limit = album.capacity;
-                  return ListTile(
+                  final tile = ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: Container(
-                      width: 45,
-                      height: 54,
-                      decoration: BoxDecoration(
-                        color: const Color(0xff455f54),
-                        border: const Border(
-                          left: BorderSide(color: Color(0xff253f35), width: 5),
-                        ),
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                      child: const Icon(
-                        Icons.photo_album_outlined,
-                        color: Color(0xfffbefdc),
-                      ),
-                    ),
+                    leading: covers.contains(album.id)
+                        ? null
+                        : Container(
+                            width: 45,
+                            height: 54,
+                            decoration: BoxDecoration(
+                              color: const Color(0xff455f54),
+                              border: const Border(
+                                left: BorderSide(
+                                  color: Color(0xff253f35),
+                                  width: 5,
+                                ),
+                              ),
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                            child: const Icon(
+                              Icons.photo_album_outlined,
+                              color: Color(0xfffbefdc),
+                            ),
+                          ),
                     title: Text(album.title),
                     subtitle: Text(
                       limit == null
@@ -279,6 +384,12 @@ class _AlbumsPageState extends State<AlbumsPage> {
                       onSelected: (action) => _manage(album, action),
                       itemBuilder: (_) => [
                         PopupMenuItem(
+                          value: 'cover',
+                          child: Text(
+                            tr('เลือกปกอัลบั้ม', 'Choose album cover'),
+                          ),
+                        ),
+                        PopupMenuItem(
                           value: 'rename',
                           child: Text(tr('เปลี่ยนชื่ออัลบั้ม', 'Rename album')),
                         ),
@@ -292,6 +403,17 @@ class _AlbumsPageState extends State<AlbumsPage> {
                       ],
                     ),
                     onTap: () => _open(album),
+                  );
+                  if (!covers.contains(album.id)) return tile;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      InkWell(
+                        onTap: () => _open(album),
+                        child: const BangkokArt(),
+                      ),
+                      tile,
+                    ],
                   );
                 },
               );
@@ -485,11 +607,17 @@ class _AlbumPageState extends State<_AlbumPage> {
                 ),
               );
             }
+            final wide =
+                MediaQuery.orientationOf(context) == Orientation.landscape;
             return Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 620),
+                constraints: BoxConstraints(maxWidth: wide ? 1100 : 620),
                 child: ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(18, 18, 18, 40),
+                  scrollDirection: wide ? Axis.horizontal : Axis.vertical,
+
+                  padding: wide
+                      ? const EdgeInsets.symmetric(horizontal: 12)
+                      : const EdgeInsets.fromLTRB(18, 18, 18, 40),
                   itemCount: items.length,
                   itemBuilder: (ctx, index) {
                     final item = items[index];
@@ -502,9 +630,15 @@ class _AlbumPageState extends State<_AlbumPage> {
                           ? Alignment.centerLeft
                           : Alignment.centerRight,
                       child: FractionallySizedBox(
-                        widthFactor: large ? .94 : .79,
+                        widthFactor: wide
+                            ? null
+                            : large
+                            ? .94
+                            : .79,
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          padding: wide
+                              ? const EdgeInsets.all(10)
+                              : const EdgeInsets.symmetric(vertical: 16),
                           child: Transform.rotate(
                             angle: [-.027, .044, -.035][index % 3],
                             child: Stack(
@@ -539,41 +673,60 @@ class _AlbumPageState extends State<_AlbumPage> {
                                           10,
                                           12,
                                         ),
-                                        child: Column(
-                                          children: [
-                                            AspectRatio(
-                                              aspectRatio: large ? 1.18 : 1,
-                                              child: _Thumbnail(
-                                                key: ValueKey(item.print.id),
-                                                lab: widget.lab,
-                                                id: item.print.id,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 12),
-                                            Row(
-                                              children: [
-                                                Text(
-                                                  'Nº ${(index + 1).toString().padLeft(2, '0')}',
-                                                  style: const TextStyle(
-                                                    fontFamily: 'monospace',
-                                                    color: Color(0xff935039),
+                                        child: SizedBox(
+                                          width: wide ? 224 : null,
+                                          child: Column(
+                                            children: [
+                                              if (wide)
+                                                Expanded(
+                                                  child: _Thumbnail(
+                                                    key: ValueKey(
+                                                      item.print.id,
+                                                    ),
+                                                    lab: widget.lab,
+                                                    id: item.print.id,
+                                                  ),
+                                                )
+                                              else
+                                                AspectRatio(
+                                                  aspectRatio: large ? 1.18 : 1,
+                                                  child: _Thumbnail(
+                                                    key: ValueKey(
+                                                      item.print.id,
+                                                    ),
+                                                    lab: widget.lab,
+                                                    id: item.print.id,
                                                   ),
                                                 ),
-                                                const Spacer(),
-                                                if (item.print.note.isNotEmpty)
+                                              const SizedBox(height: 12),
+                                              Row(
+                                                children: [
+                                                  Text(
+                                                    'Nº ${(index + 1).toString().padLeft(2, '0')}',
+                                                    style: const TextStyle(
+                                                      fontFamily: 'monospace',
+                                                      color: Color(0xff935039),
+                                                    ),
+                                                  ),
+                                                  const Spacer(),
+                                                  if (item
+                                                      .print
+                                                      .note
+                                                      .isNotEmpty)
+                                                    const Icon(
+                                                      Icons.edit_note,
+                                                      size: 19,
+                                                      color: Color(0xff815b46),
+                                                    ),
+                                                  const SizedBox(width: 8),
                                                   const Icon(
-                                                    Icons.edit_note,
-                                                    size: 19,
-                                                    color: Color(0xff815b46),
+                                                    Icons.open_in_full,
+                                                    size: 17,
                                                   ),
-                                                const SizedBox(width: 8),
-                                                const Icon(
-                                                  Icons.open_in_full,
-                                                  size: 17,
-                                                ),
-                                              ],
-                                            ),
-                                          ],
+                                                ],
+                                              ),
+                                            ],
+                                          ),
                                         ),
                                       ),
                                     ),

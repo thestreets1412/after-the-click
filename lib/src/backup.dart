@@ -1,6 +1,6 @@
 part of 'lab.dart';
 
-// Stable column order for archive version 3, independent of SQLite migrations.
+// Stable column order for archive version 4, independent of SQLite migrations.
 // Pairing secrets and device-local delivery receipts never leave this device.
 const _columns = {
   'rolls': 'id,state,submitted_us,ready_us,label,open_at_us,letter',
@@ -14,6 +14,9 @@ const _columns = {
   'book_pages': 'album_id,page_no,layout,caption',
   'book_slots': 'album_id,page_no,position,print_id',
   'supplies': 'singleton,stock,bag,slots,last_day',
+  'camera_cabinet': 'singleton,unlocked,pocket90,next_bangkok',
+  'bangkok_rolls': 'roll_id',
+  'bangkok_covers': 'album_id',
 };
 const _metadataLimit = 64 * 1024 * 1024;
 
@@ -60,7 +63,7 @@ extension LibraryBackup on LocalLab {
 
   Future<void> createBackup(File destination, String password) =>
       _withSnapshot((snapshot) async {
-        final metadata = <String, Object>{'version': 3};
+        final metadata = <String, Object>{'version': 4};
         for (final table in _columns.entries) {
           final rows = await _rows(
             'SELECT ${table.value} FROM ${table.key} ORDER BY rowid',
@@ -127,7 +130,14 @@ extension LibraryBackup on LocalLab {
       if (data['version'] == 1 || data['version'] == 2) {
         data['book_pages'] = [];
         data['book_slots'] = [];
-      } else if (data['version'] != 3) {
+      }
+      if (const [1, 2, 3].contains(data['version'])) {
+        data['camera_cabinet'] = [
+          [1, 0, 0, 0],
+        ];
+        data['bangkok_rolls'] = [];
+        data['bangkok_covers'] = [];
+      } else if (data['version'] != 4) {
         throw const FormatException('Unsupported backup');
       }
       List<List<dynamic>> rows(String table) =>
@@ -189,6 +199,8 @@ extension LibraryBackup on LocalLab {
         throw const FormatException();
       }
       final slots = rows('supplies').single[3] as int;
+      // An older snapshot can replace the library but cannot revoke a local unlock.
+      final keepUnlock = (await _collection()).unlocked;
       await _db.transaction(() async {
         for (final name in _columns.keys.toList().reversed) {
           await _exec('DELETE FROM $name');
@@ -208,6 +220,9 @@ extension LibraryBackup on LocalLab {
           }
         }
         await _validateRestoredLibrary(slots);
+        if (keepUnlock) {
+          await _exec('UPDATE camera_cabinet SET unlocked=1');
+        }
       });
       _boxSize = slots;
     } finally {
@@ -228,6 +243,12 @@ extension LibraryBackup on LocalLab {
   Future<void> _validateRestoredLibrary(int slots) async {
     if ((await _rows('PRAGMA foreign_key_check')).isNotEmpty) {
       throw const FormatException('Broken backup references');
+    }
+    if (!(await _collection()).unlocked &&
+        (await _rows(
+          'SELECT 1 FROM bangkok_rolls UNION ALL SELECT 1 FROM bangkok_covers LIMIT 1',
+        )).isNotEmpty) {
+      throw const FormatException('Missing trial collection');
     }
     await _validateBooks();
     for (final row in await _rows('SELECT id FROM rolls')) {

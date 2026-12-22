@@ -107,3 +107,16 @@ CREATE TABLE book_slots (
   FOREIGN KEY (album_id, page_no) REFERENCES book_pages(album_id, page_no) ON DELETE CASCADE
 );
 CREATE INDEX slots_by_print ON book_slots(print_id);
+
+CREATE TABLE camera_cabinet (
+  singleton INTEGER NOT NULL PRIMARY KEY CHECK (singleton = 1),
+  unlocked INTEGER NOT NULL CHECK (unlocked IN (0,1)),
+  pocket90 INTEGER NOT NULL CHECK (pocket90 IN (0,1) AND pocket90 <= unlocked),
+  next_bangkok INTEGER NOT NULL CHECK (next_bangkok IN (0,1) AND next_bangkok <= unlocked)
+);
+CREATE TABLE bangkok_rolls (
+  roll_id TEXT NOT NULL PRIMARY KEY REFERENCES rolls(id) ON DELETE CASCADE
+);
+CREATE TABLE bangkok_covers (
+  album_id TEXT NOT NULL PRIMARY KEY REFERENCES albums(id) ON DELETE CASCADE
+);

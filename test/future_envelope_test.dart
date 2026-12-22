@@ -6,9 +6,9 @@ import 'package:image/image.dart' as img;
 import 'package:sqlite3/sqlite3.dart';
 
 void main() {
-  for (final version in [4, 5]) {
+  for (final version in [4, 5, 6]) {
     test(
-      'Database v$version retains rolls and albums on upgrade to M10',
+      'Database v$version retains rolls and albums on upgrade to M11',
       () async {
         final root = await Directory.systemTemp.createTemp('m7-db-');
         addTearDown(() => root.delete(recursive: true));
@@ -18,7 +18,12 @@ void main() {
         final roll = await old.startRoll();
         await old.close();
         final db = sqlite3.open('${root.path}/lab.sqlite');
-        db.execute('DROP TABLE book_slots; DROP TABLE book_pages;');
+        db.execute(
+          'DROP TABLE camera_cabinet; DROP TABLE bangkok_rolls; DROP TABLE bangkok_covers;',
+        );
+        if (version < 6) {
+          db.execute('DROP TABLE book_slots; DROP TABLE book_pages;');
+        }
         if (version == 4) {
           db.execute(
             'ALTER TABLE rolls DROP COLUMN open_at_us; ALTER TABLE rolls DROP COLUMN letter; ALTER TABLE albums DROP COLUMN memory_excluded;',
@@ -32,6 +37,8 @@ void main() {
         expect((await lab.albums()).single.id, album);
         expect(await lab.excludedAlbums(), version == 4 ? isEmpty : {album});
         expect(await lab.bookPages(album), isEmpty);
+        expect((await lab.collection()).unlocked, isFalse);
+        expect((await lab.roll(roll.id)).bangkok, isFalse);
       },
     );
   }

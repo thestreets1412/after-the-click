@@ -266,6 +266,28 @@ void main() {
     expect(rolls.single.count, 0);
   });
 
+  testWidgets('landscape keeps the film controls beside the scene', (t) async {
+    await launch(t);
+    t.view.physicalSize = const Size(640, 320);
+    await t.pumpAndSettle();
+    final load = find.text('เริ่มม้วนใหม่');
+    expect(
+      t.getCenter(load).dx,
+      greaterThan(t.getCenter(find.text('After the Click')).dx),
+    );
+    await tap(t, 'เริ่มม้วนใหม่');
+    expect(find.text('Original').hitTestable(), findsOneWidget);
+    await t.tap(find.byTooltip('เพิ่มความสว่าง'));
+    await t.pump();
+    expect(find.text('EV +1'), findsOneWidget);
+    await tap(t, 'Original');
+    await tap(t, 'Noir');
+    t.view.physicalSize = const Size(390, 844);
+    await t.pumpAndSettle();
+    expect(find.text('Noir'), findsOneWidget);
+    expect(camera.starts, 1);
+  });
+
   testWidgets('A01 landscape shutter is visible beside preview', (t) async {
     await launch(t);
     await tap(t, 'เริ่มม้วนใหม่');
@@ -379,6 +401,9 @@ void main() {
     expect(camera.spot!.dy, closeTo(.5, .01));
     await tap(t, 'AF  /  MF');
     expect(camera.position, .5);
+    t.view.physicalSize = const Size(540, 300);
+    await t.pumpAndSettle();
+    expect(find.text('กลับ AF').hitTestable(), findsOneWidget);
     await tap(t, 'กลับ AF');
     expect(camera.position, isNull);
   });

@@ -9,8 +9,10 @@ import 'files.dart';
 import 'lab.dart';
 import 'transfer_page.dart';
 import 'language.dart';
+import 'photo_desk.dart';
 import 'print_back.dart';
 import 'print_shop.dart';
+import 'studio_sheet.dart';
 
 /// Only reads through LocalLab, including when launched from an album.
 class PrintViewer extends StatefulWidget {
@@ -40,6 +42,7 @@ class _PrintViewerState extends State<PrintViewer> {
   Uint8List? _pixels;
   BackDesign _design = BackDesign();
   bool _back = false, _busy = false, _rights = false;
+  bool _turning = false;
   String? _error;
   final _retryKeys = <String, String>{};
 
@@ -56,10 +59,14 @@ class _PrintViewerState extends State<PrintViewer> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Future<void> _run(Future<void> Function() action) async {
+  Future<void> _run(
+    Future<void> Function() action, {
+    bool turning = false,
+  }) async {
     if (_busy) return;
     setState(() {
       _busy = true;
+      _turning = turning;
       _error = null;
     });
     try {
@@ -108,18 +115,26 @@ class _PrintViewerState extends State<PrintViewer> {
   }
 
   Future<void> _show(int index, {bool keepSide = false}) async {
+    final item = _items[index];
+    final design = BackDesign.decode(await lab.printDesign(item.print.id));
+    final rights = await lab.canReprint(item.rollId);
+    Uint8List bytes;
+    try {
+      bytes = await lab.readPrint(item.print.id);
+    } on AssetCorrupt {
+      if (!rights) rethrow;
+      await lab.repairPrint(item.print.id);
+      bytes = await lab.readPrint(item.print.id);
+    }
+    // The old photograph remains on the desk while the next PNG decodes.
+    if (_turning && mounted) {
+      await precacheImage(MemoryImage(bytes), context);
+    }
     _index = index;
     if (!keepSide) _back = false;
-    _pixels = null;
-    _design = BackDesign.decode(await lab.printDesign(_print.id));
-    _rights = await lab.canReprint(_item.rollId);
-    try {
-      _pixels = await lab.readPrint(_print.id);
-    } on AssetCorrupt {
-      if (!_rights) rethrow;
-      await lab.repairPrint(_print.id);
-      _pixels = await lab.readPrint(_print.id);
-    }
+    _pixels = bytes;
+    _design = design;
+    _rights = rights;
   }
 
   Future<void> _export() async {
@@ -163,16 +178,19 @@ class _PrintViewerState extends State<PrintViewer> {
   bool _canStep(int step) =>
       _index + step >= 0 && _index + step < _items.length;
   void _step(int step) {
-    if (_canStep(step)) _run(() => _show(_index + step));
+    if (_canStep(step)) _run(() => _show(_index + step), turning: true);
   }
 
   Future<void> _full() async {
+    if (_busy) return;
     await Navigator.push<void>(
       context,
       MaterialPageRoute(
         builder: (ctx) => StatefulBuilder(
           builder: (ctx, update) => FullPrint(
-            key: ValueKey(_print.id),
+            index: _index,
+            count: _items.length,
+            frame: _print.ordinal,
             showBack: _back,
             front: Image.memory(
               _pixels!,
@@ -187,7 +205,7 @@ class _PrintViewerState extends State<PrintViewer> {
             back: PrintBack(note: _print.note, design: _design),
             step: (step) async {
               if (_busy || !_canStep(step)) return;
-              await _run(() => _show(_index + step));
+              await _run(() => _show(_index + step), turning: true);
               if (!ctx.mounted) return;
               if (_error != null) {
                 Navigator.pop(ctx);
@@ -205,48 +223,39 @@ class _PrintViewerState extends State<PrintViewer> {
   Future<void> _move() async {
     final albums = await lab.albums();
     if (!mounted) return;
-    var destination = await showModalBottomSheet<String>(
-      context: context,
-      useSafeArea: true,
-      builder: (sheet) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            ListTile(
-              title: Text(tr('ย้ายรูปพร้อมข้อความ', 'Move print and notes')),
+    var destination = await studioSheet<String>(
+      context,
+      title: tr('ย้ายรูปพร้อมข้อความ', 'Move print and notes'),
+      icon: Icons.drive_file_move_outline,
+      content: (sheet) => [
+        if (_print.albumId != null)
+          StudioChoice(
+            leading: const Icon(Icons.mail_outline),
+            title: tr('กลับไปที่ซอง', 'Back to envelope'),
+            onTap: () => Navigator.pop(sheet, ''),
+          ),
+        for (final album in albums)
+          if (album.id != _print.albumId)
+            StudioChoice(
+              leading: const Icon(Icons.photo_album_outlined),
+              title: album.title,
+              detail: album.capacity == null
+                  ? tr(
+                      '${album.count} รูป',
+                      '${album.count} ${album.count == 1 ? 'print' : 'prints'}',
+                    )
+                  : tr(
+                      '${album.count}/${album.capacity} รูป',
+                      '${album.count}/${album.capacity} prints',
+                    ),
+              onTap: () => Navigator.pop(sheet, album.id),
             ),
-            if (_print.albumId != null)
-              ListTile(
-                leading: const Icon(Icons.mail_outline),
-                title: Text(tr('กลับไปที่ซอง', 'Back to envelope')),
-                onTap: () => Navigator.pop(sheet, ''),
-              ),
-            for (final album in albums)
-              if (album.id != _print.albumId)
-                ListTile(
-                  leading: const Icon(Icons.photo_album_outlined),
-                  title: Text(album.title),
-                  subtitle: Text(
-                    album.capacity == null
-                        ? tr(
-                            '${album.count} รูป',
-                            '${album.count} ${album.count == 1 ? 'print' : 'prints'}',
-                          )
-                        : tr(
-                            '${album.count}/${album.capacity} รูป',
-                            '${album.count}/${album.capacity} prints',
-                          ),
-                  ),
-                  onTap: () => Navigator.pop(sheet, album.id),
-                ),
-            ListTile(
-              leading: const Icon(Icons.add),
-              title: Text(tr('สร้างอัลบั้มใหม่', 'New album')),
-              onTap: () => Navigator.pop(sheet, 'new'),
-            ),
-          ],
+        StudioChoice(
+          leading: const Icon(Icons.add),
+          title: tr('สร้างอัลบั้มใหม่', 'New album'),
+          onTap: () => Navigator.pop(sheet, 'new'),
         ),
-      ),
+      ],
     );
     if (destination == 'new' && mounted) {
       destination = await showCreateAlbumDialog(context, lab);
@@ -367,13 +376,13 @@ class _PrintViewerState extends State<PrintViewer> {
               : tr('รูปในซอง', 'Envelope prints'),
         ),
         actions: [
-          if (!_busy && _error == null && _items.isNotEmpty)
+          if ((!_busy || _turning) && _error == null && _items.isNotEmpty)
             IconButton(
               onPressed: () => _run(_export),
               icon: const Icon(Icons.ios_share),
               tooltip: tr('แชร์สำเนา', 'Share a copy'),
             ),
-          if (!_busy && _error == null && _items.isNotEmpty)
+          if ((!_busy || _turning) && _error == null && _items.isNotEmpty)
             IconButton(
               onPressed: () => _run(() async {
                 final id = _print.id;
@@ -393,7 +402,7 @@ class _PrintViewerState extends State<PrintViewer> {
               icon: const Icon(Icons.bluetooth),
               tooltip: tr('มอบรูปอัดให้เพื่อน', 'Give this print to a friend'),
             ),
-          if (!_busy && _error == null && _items.isNotEmpty)
+          if ((!_busy || _turning) && _error == null && _items.isNotEmpty)
             IconButton(
               tooltip: tr('ดูเต็มจอ', 'Full screen'),
               onPressed: _full,
@@ -403,7 +412,7 @@ class _PrintViewerState extends State<PrintViewer> {
       ),
       body: SafeArea(
         child: Center(
-          child: _busy
+          child: _busy && !_turning
               ? const CircularProgressIndicator()
               : _error != null
               ? Column(
@@ -423,155 +432,148 @@ class _PrintViewerState extends State<PrintViewer> {
                       ? tr('ไม่มีรูปในอัลบั้มนี้แล้ว', 'This album is empty')
                       : tr('ไม่มีรูปในซองนี้แล้ว', 'This envelope is empty'),
                 )
-              : _viewer(),
+              : AbsorbPointer(absorbing: _busy, child: _viewer()),
         ),
       ),
     );
   }
 
   Widget _viewer() {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 560),
-      child: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              IconButton(
-                tooltip: tr('ใบก่อนหน้า', 'Previous print'),
-                onPressed: _index == 0
-                    ? null
-                    : () => _run(() => _show(_index - 1)),
-                icon: const Icon(Icons.arrow_back),
-              ),
-              Flexible(
-                child: Text(
-                  tr(
-                    'ใบที่ ${_index + 1}/${_items.length}   ·   เฟรม ${_print.ordinal}',
-                    'Print ${_index + 1}/${_items.length}   ·   Frame ${_print.ordinal}',
-                  ),
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                  textAlign: TextAlign.center,
+    return PhotoDesk(
+      before: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            IconButton(
+              tooltip: tr('ใบก่อนหน้า', 'Previous print'),
+              onPressed: _index == 0 ? null : () => _step(-1),
+              icon: const Icon(Icons.arrow_back),
+            ),
+            Flexible(
+              child: Text(
+                tr(
+                  'ใบที่ ${_index + 1}/${_items.length}   ·   เฟรม ${_print.ordinal}',
+                  'Print ${_index + 1}/${_items.length}   ·   Frame ${_print.ordinal}',
                 ),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+                textAlign: TextAlign.center,
               ),
-              IconButton(
-                tooltip: tr('ใบถัดไป', 'Next print'),
-                onPressed: _index + 1 == _items.length
-                    ? null
-                    : () => _run(() => _show(_index + 1)),
-                icon: const Icon(Icons.arrow_forward),
-              ),
-            ],
-          ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _full,
-            onDoubleTap: () => setState(() => _back = !_back),
-            onHorizontalDragStart: (_) => _drag = 0,
-            onHorizontalDragUpdate: (d) => _drag += d.delta.dx,
-            onHorizontalDragEnd: (d) {
-              if (_drag.abs() > 42 ||
-                  d.velocity.pixelsPerSecond.dx.abs() > 350) {
-                _step(_drag < 0 ? 1 : -1);
-              }
-            },
-            child: Card(
-              color: _back ? const Color(0xfffff9e9) : Colors.white,
-              elevation: 5,
-              shadowColor: const Color(0x88443522),
-              shape: const RoundedRectangleBorder(),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
-                child: SizedBox(
-                  height: MediaQuery.sizeOf(context).height * .43,
-                  child: _back
-                      ? Column(
-                          children: [
-                            Expanded(
-                              child: PrintBack(
-                                note: _print.note,
-                                design: _design,
-                              ),
+            ),
+            IconButton(
+              tooltip: tr('ใบถัดไป', 'Next print'),
+              onPressed: _index + 1 == _items.length ? null : () => _step(1),
+              icon: const Icon(Icons.arrow_forward),
+            ),
+          ],
+        ),
+      ],
+      preview: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _full,
+        onDoubleTap: () => setState(() => _back = !_back),
+        onHorizontalDragStart: (_) => _drag = 0,
+        onHorizontalDragUpdate: (d) => _drag += d.delta.dx,
+        onHorizontalDragEnd: (d) {
+          if (_drag.abs() > 42 || d.velocity.pixelsPerSecond.dx.abs() > 350) {
+            _step(_drag < 0 ? 1 : -1);
+          }
+        },
+        child: PrintSlide(
+          index: _index,
+          child: Card(
+            color: _back ? const Color(0xfffff9e9) : Colors.white,
+            elevation: 5,
+            shadowColor: const Color(0x88443522),
+            shape: const RoundedRectangleBorder(),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+              child: SizedBox(
+                height: MediaQuery.sizeOf(context).height * .43,
+                child: _back
+                    ? Column(
+                        children: [
+                          Expanded(
+                            child: PrintBack(
+                              note: _print.note,
+                              design: _design,
                             ),
-                            TextButton.icon(
-                              onPressed: () => _run(_edit),
-                              icon: const Icon(Icons.edit_outlined),
-                              label: Text(tr('เขียนข้อความ', 'Write a note')),
-                            ),
-                          ],
-                        )
-                      : Image.memory(
-                          _pixels!,
-                          key: const ValueKey('print-front'),
-                          fit: BoxFit.contain,
-                          semanticLabel: tr(
-                            'ภาพเฟรม ${_print.ordinal}',
-                            'Photo frame ${_print.ordinal}',
                           ),
+                          TextButton.icon(
+                            onPressed: () => _run(_edit),
+                            icon: const Icon(Icons.edit_outlined),
+                            label: Text(tr('เขียนข้อความ', 'Write a note')),
+                          ),
+                        ],
+                      )
+                    : Image.memory(
+                        _pixels!,
+                        key: const ValueKey('print-front'),
+                        fit: BoxFit.contain,
+                        semanticLabel: tr(
+                          'ภาพเฟรม ${_print.ordinal}',
+                          'Photo frame ${_print.ordinal}',
                         ),
-                ),
+                      ),
               ),
             ),
           ),
-          const SizedBox(height: 8),
-          FilledButton.icon(
-            onPressed: () => setState(() => _back = !_back),
-            icon: const Icon(Icons.flip),
-            label: Text(
-              _back
-                  ? tr('ดูด้านหน้า', 'Show front')
-                  : tr('พลิกด้านหลัง', 'Flip over'),
-            ),
-          ),
-          Wrap(
-            alignment: WrapAlignment.center,
-            children: [
-              TextButton.icon(
-                onPressed: () => _run(_move),
-                icon: const Icon(Icons.drive_file_move_outline),
-                label: Text(tr('ย้ายรูป', 'Move')),
-              ),
-              if (_rights)
-                TextButton.icon(
-                  onPressed: () => _run(_reprint),
-                  icon: const Icon(Icons.add_photo_alternate_outlined),
-                  label: Text(tr('อัดเพิ่ม', 'Reprint')),
-                ),
-            ],
-          ),
-          OutlinedButton.icon(
-            icon: const Icon(Icons.local_printshop_outlined),
-            label: Text(
-              tr('ร้านอัดรูป · 4×6 และโปสการ์ด', 'Print shop · 4×6 & postcard'),
-            ),
-            onPressed: () => Navigator.of(context).push<void>(
-              MaterialPageRoute(
-                builder: (_) => PrintShop(
-                  png: _pixels!,
-                  note: _print.note,
-                  design: _design,
-                ),
-              ),
-            ),
-          ),
-          const Divider(),
-          Wrap(
-            alignment: WrapAlignment.center,
-            children: [
-              TextButton(
-                onPressed: () => _run(_discardPrint),
-                child: Text(tr('ทิ้งรูปใบนี้', 'Discard print')),
-              ),
-              if (_rights)
-                TextButton(
-                  onPressed: () => _run(_discardNegative),
-                  child: Text(tr('ทิ้งเนกาทีฟทั้งม้วน', 'Discard negatives')),
-                ),
-            ],
-          ),
-        ],
+        ),
       ),
+      after: [
+        const SizedBox(height: 8),
+        FilledButton.icon(
+          onPressed: () => setState(() => _back = !_back),
+          icon: const Icon(Icons.flip),
+          label: Text(
+            _back
+                ? tr('ดูด้านหน้า', 'Show front')
+                : tr('พลิกด้านหลัง', 'Flip over'),
+          ),
+        ),
+        Wrap(
+          alignment: WrapAlignment.center,
+          children: [
+            TextButton.icon(
+              onPressed: () => _run(_move),
+              icon: const Icon(Icons.drive_file_move_outline),
+              label: Text(tr('ย้ายรูป', 'Move')),
+            ),
+            if (_rights)
+              TextButton.icon(
+                onPressed: () => _run(_reprint),
+                icon: const Icon(Icons.add_photo_alternate_outlined),
+                label: Text(tr('อัดเพิ่ม', 'Reprint')),
+              ),
+          ],
+        ),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.local_printshop_outlined),
+          label: Text(
+            tr('ร้านอัดรูป · 4×6 และโปสการ์ด', 'Print shop · 4×6 & postcard'),
+          ),
+          onPressed: () => Navigator.of(context).push<void>(
+            MaterialPageRoute(
+              builder: (_) =>
+                  PrintShop(png: _pixels!, note: _print.note, design: _design),
+            ),
+          ),
+        ),
+        const Divider(),
+        Wrap(
+          alignment: WrapAlignment.center,
+          children: [
+            TextButton(
+              onPressed: () => _run(_discardPrint),
+              child: Text(tr('ทิ้งรูปใบนี้', 'Discard print')),
+            ),
+            if (_rights)
+              TextButton(
+                onPressed: () => _run(_discardNegative),
+                child: Text(tr('ทิ้งเนกาทีฟทั้งม้วน', 'Discard negatives')),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }

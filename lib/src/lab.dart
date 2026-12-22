@@ -22,6 +22,7 @@ part 'backup.dart';
 part 'storage.dart';
 part 'exchange.dart';
 part 'book_storage.dart';
+part 'collection.dart';
 
 enum Product { film, bag, box }
 
@@ -113,6 +114,7 @@ final class LocalLab {
         boxSize,
         lab._today,
       ]);
+      await lab._exec('INSERT OR IGNORE INTO camera_cabinet VALUES(1,0,0,0)');
       await lab._recover();
       await lab._clearBackupScratch();
       await lab.inventory();
@@ -223,13 +225,17 @@ final class LocalLab {
       await _exec('UPDATE supplies SET stock=stock-1');
       final id = _id();
       await _exec("INSERT INTO rolls (id,state) VALUES (?,'shooting')", [id]);
+      if ((await _collection()).nextBangkok) {
+        await _exec('INSERT INTO bangkok_rolls(roll_id) VALUES(?)', [id]);
+        await _exec('UPDATE camera_cabinet SET next_bangkok=0');
+      }
       return _load(id);
     }),
   );
 
   Future<Roll> _load(String id) async {
     final row = await _one(
-      'SELECT r.*, (SELECT COUNT(*) FROM frames WHERE roll_id=r.id) AS exposures FROM rolls r WHERE id=?',
+      'SELECT r.*, EXISTS(SELECT 1 FROM bangkok_rolls WHERE roll_id=r.id) AS bangkok, (SELECT COUNT(*) FROM frames WHERE roll_id=r.id) AS exposures FROM rolls r WHERE id=?',
       [id],
     );
     DateTime? stamp(String key) {
@@ -243,6 +249,7 @@ final class LocalLab {
       id: id,
       state: RollState.values.byName(row.read('state')),
       label: row.read('label'),
+      bangkok: row.read<int>('bangkok') == 1,
       count: row.read('exposures'),
       submittedAtUtc: stamp('submitted_us'),
       readyAtUtc: stamp('ready_us'),
@@ -345,10 +352,39 @@ final class LocalLab {
     final snapshot = Uint8List.fromList(bytes);
     return _run(() async {
       final key = _clientKey(operationId);
-      final (clean, hash) = await AssetFiles.prepareCapture(snapshot, look);
-      final target = '$id:$hash';
+      final roll = await _load(id);
+      if (!roll.bangkok && look.film == Film.bangkok) {
+        throw StateError(
+          'Bangkok 1998 must be selected before loading the roll',
+        );
+      }
+      final applied = roll.bangkok
+          ? FilmLook.capture(
+              Film.bangkok,
+              look.light,
+              stamp: look.stamp,
+              buddhist: look.buddhist,
+            )
+          : look;
+      // A repeated shutter operation can arrive after the counter advanced.
+      // Keep its original rendering recipe without modifying existing rolls.
+      final first =
+          roll.count == 0 ||
+          (await _rows(
+            "SELECT 1 FROM operations WHERE id=? AND kind='capture' AND phase='done' AND target LIKE '%:leader'",
+            [key],
+          )).isNotEmpty;
+      final seed = first
+          ? int.tryParse(id.substring(0, min(id.length, 8)), radix: 16) ?? 0
+          : null;
+      final (clean, hash) = await AssetFiles.prepareCapture(
+        snapshot,
+        applied,
+        seed,
+      );
+      final target = first ? '$id:$hash:leader' : '$id:$hash';
       if (await _alreadyDone(key, 'capture', target)) return;
-      final r = (await _load(id)).capture();
+      final r = roll.capture();
       final slot = _Output(_id(), _id(), r.count, clean.length, hash);
       await _prepare(key, 'capture', target, [slot], input: clean);
     });

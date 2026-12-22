@@ -39,7 +39,7 @@ void main() {
     final input = img.encodePng(
       img.Image(width: 2, height: 1)..setPixelRgb(0, 0, 178, 103, 50),
     );
-    for (final film in Film.values) {
+    for (final film in Film.standard) {
       await lab.capture(id, 'frame-${film.name}', input, look: FilmLook(film));
     }
     await lab.submit(id);
@@ -67,7 +67,9 @@ void main() {
       colors.add(
         (pixel.r.toInt() << 16) | (pixel.g.toInt() << 8) | pixel.b.toInt(),
       );
-      switch (Film.values[print.ordinal - 1]) {
+      switch (Film.standard[print.ordinal - 1]) {
+        case Film.bangkok:
+          fail('Whole-roll stock cannot appear in the per-frame selector');
         case Film.sunset:
           expect(pixel.r, greaterThan(200));
         case Film.nightlife:
@@ -83,7 +85,7 @@ void main() {
           expect(pixel.r, lessThan(178));
       }
     }
-    expect(colors, hasLength(Film.values.length));
+    expect(colors, hasLength(Film.standard.length));
     final next = (await lab.startRoll()).id;
     await lab.capture(next, 'new-frame', input);
     await lab.submit(next);

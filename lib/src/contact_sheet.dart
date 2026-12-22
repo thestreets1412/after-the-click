@@ -63,13 +63,39 @@ class _ContactSheetState extends State<ContactSheet> {
   Widget build(BuildContext context) {
     final roll = widget.roll;
     final n = _circled.length;
+    final size = MediaQuery.sizeOf(context);
+    final wide =
+        size.width >= 560 &&
+        size.width > size.height &&
+        MediaQuery.textScalerOf(context).scale(16) < 27;
+    final action = FilledButton(
+      onPressed: _busy || n == 0 ? null : _print,
+      child: Text(
+        _busy
+            ? tr('กำลังอัดภาพ…', 'Printing…')
+            : tr('อัดเพิ่ม $n ใบ', 'Reprint $n'),
+      ),
+    );
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
-        appBar: AppBar(title: Text(tr('ใบรวมภาพ', 'Contact sheet'))),
+        appBar: AppBar(
+          actions: wide
+              ? [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: action,
+                  ),
+                ]
+              : null,
+          title: Text(tr('ใบรวมภาพ', 'Contact sheet')),
+        ),
         body: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: wide ? 6 : 16,
+            ),
             children: [
               if (roll.label.isNotEmpty)
                 Text(roll.label, style: Theme.of(context).textTheme.titleLarge),
@@ -126,17 +152,9 @@ class _ContactSheetState extends State<ContactSheet> {
             ],
           ),
         ),
-        bottomNavigationBar: SafeArea(
-          minimum: const EdgeInsets.all(12),
-          child: FilledButton(
-            onPressed: _busy || n == 0 ? null : _print,
-            child: Text(
-              _busy
-                  ? tr('กำลังอัดภาพ…', 'Printing…')
-                  : tr('อัดเพิ่ม $n ใบ', 'Reprint $n'),
-            ),
-          ),
-        ),
+        bottomNavigationBar: wide
+            ? null
+            : SafeArea(minimum: const EdgeInsets.all(12), child: action),
       ),
     );
   }

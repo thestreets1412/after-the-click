@@ -149,7 +149,11 @@ void main() {
       await t.tap(find.text('ทริป'));
       await until(t, find.byType(Image));
       expect(find.text('ข้อความด้านหลัง'), findsNothing);
-      await t.tap(find.byType(Image));
+      await t.tap(
+        find
+            .ancestor(of: find.byType(Image), matching: find.byType(InkWell))
+            .first,
+      );
       await until(t, find.byType(PrintViewer));
       final viewer = t.widget<PrintViewer>(find.byType(PrintViewer));
       expect(viewer.rollId, roll);

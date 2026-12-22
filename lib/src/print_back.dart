@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'language.dart';
+import 'photo_desk.dart';
 import 'lab.dart';
 
 const _fonts = ['Mali', 'Itim', 'Sriracha', 'Charm', 'Pridi'];
@@ -224,6 +225,75 @@ class _BackEditorState extends State<BackEditor> {
         ),
       );
 
+  Widget noteField() => TextField(
+    controller: text,
+    minLines: 3,
+    maxLines: 8,
+    textAlign: design.align,
+    style: design.style,
+    decoration: InputDecoration(
+      filled: true,
+      fillColor: _page,
+
+      hintText: tr('เขียนสิ่งที่อยากจำ…', 'Write something to remember…'),
+    ),
+  );
+
+  Widget pad() => AspectRatio(
+    aspectRatio: 320 / 220,
+    child: LayoutBuilder(
+      builder: (context, box) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: _page,
+          border: Border.all(color: const Color(0xffb9a47f)),
+        ),
+        child: RawGestureDetector(
+          gestures: {
+            EagerGestureRecognizer:
+                GestureRecognizerFactoryWithHandlers<EagerGestureRecognizer>(
+                  () => EagerGestureRecognizer(),
+                  (_) {},
+                ),
+          },
+          child: Listener(
+            key: const ValueKey('writing-pad'),
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: (e) {
+              final inverted = e.kind == PointerDeviceKind.invertedStylus;
+              if (pointer != null ||
+                  (stylusOnly &&
+                      !inverted &&
+                      e.kind != PointerDeviceKind.stylus)) {
+                return;
+              }
+              pointer = e.pointer;
+              final clear = erase || inverted;
+              setState(() {
+                redo.clear();
+                design.strokes.add([
+                  clear ? 0 : color,
+                  clear ? width * 3 : width,
+                ]);
+                point(e, box.maxWidth);
+              });
+            },
+            onPointerMove: (e) {
+              if (e.pointer == pointer) {
+                setState(() => point(e, box.maxWidth));
+              }
+            },
+            onPointerUp: end,
+            onPointerCancel: end,
+            child: CustomPaint(
+              painter: _Handwriting(design.strokes),
+              foregroundPainter: const _Ruling(),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
   Widget typography() => Column(
     children: [
       Wrap(
@@ -294,19 +364,6 @@ class _BackEditorState extends State<BackEditor> {
               () => setState(() => design.align = a),
             ),
         ],
-      ),
-      TextField(
-        controller: text,
-        minLines: 3,
-        maxLines: 8,
-        textAlign: design.align,
-        style: design.style,
-        decoration: InputDecoration(
-          filled: true,
-          fillColor: _page,
-          border: OutlineInputBorder(),
-          hintText: tr('เขียนสิ่งที่อยากจำ…', 'Write something to remember…'),
-        ),
       ),
     ],
   );
@@ -408,59 +465,6 @@ class _BackEditorState extends State<BackEditor> {
           Text('${(width * (erase ? 3 : 1)).round()}'),
         ],
       ),
-      LayoutBuilder(
-        builder: (context, box) => AspectRatio(
-          aspectRatio: 320 / 220,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: _page,
-              border: Border.all(color: const Color(0xffb9a47f)),
-            ),
-            child: RawGestureDetector(
-              gestures: {
-                EagerGestureRecognizer:
-                    GestureRecognizerFactoryWithHandlers<
-                      EagerGestureRecognizer
-                    >(() => EagerGestureRecognizer(), (_) {}),
-              },
-              child: Listener(
-                key: const ValueKey('writing-pad'),
-                behavior: HitTestBehavior.opaque,
-                onPointerDown: (e) {
-                  final inverted = e.kind == PointerDeviceKind.invertedStylus;
-                  if (pointer != null ||
-                      (stylusOnly &&
-                          !inverted &&
-                          e.kind != PointerDeviceKind.stylus)) {
-                    return;
-                  }
-                  pointer = e.pointer;
-                  final clear = erase || inverted;
-                  setState(() {
-                    redo.clear();
-                    design.strokes.add([
-                      clear ? 0 : color,
-                      clear ? width * 3 : width,
-                    ]);
-                    point(e, box.maxWidth);
-                  });
-                },
-                onPointerMove: (e) {
-                  if (e.pointer == pointer) {
-                    setState(() => point(e, box.maxWidth));
-                  }
-                },
-                onPointerUp: end,
-                onPointerCancel: end,
-                child: CustomPaint(
-                  painter: _Handwriting(design.strokes),
-                  foregroundPainter: const _Ruling(),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         title: Text(tr('เขียนด้วยปากกาสไตลัสเท่านั้น', 'Stylus only')),
@@ -500,63 +504,137 @@ class _BackEditorState extends State<BackEditor> {
       body: SafeArea(
         child: AbsorbPointer(
           absorbing: saving,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 580),
-              child: ListView(
-                key: ValueKey(draw),
-                padding: const EdgeInsets.all(16),
-                children: [
-                  if (failed)
-                    Text(
-                      tr(
-                        'บันทึกไม่ได้ ตรวจพื้นที่ว่างแล้วลองอีกครั้ง',
-                        'Could not save. Check device storage and try again.',
-                      ),
-                    ),
-                  SegmentedButton<bool>(
-                    segments: [
-                      ButtonSegment(
-                        value: false,
-                        label: Text(tr('พิมพ์', 'Type')),
-                        icon: Icon(Icons.text_fields),
-                      ),
-                      ButtonSegment(
-                        value: true,
-                        label: Text(tr('ลายมือ', 'Draw')),
-                        icon: Icon(Icons.draw_outlined),
-                      ),
-                    ],
-                    selected: {draw},
-                    onSelectionChanged: (v) {
-                      FocusScope.of(context).unfocus();
-                      setState(() {
-                        pointer = null;
-                        draw = v.single;
-                      });
-                    },
+          child: PhotoDesk(
+            maxWidth: 580,
+            key: ValueKey(draw),
+            before: [
+              if (failed)
+                Text(
+                  tr(
+                    'บันทึกไม่ได้ ตรวจพื้นที่ว่างแล้วลองอีกครั้ง',
+                    'Could not save. Check device storage and try again.',
                   ),
-                  const SizedBox(height: 12),
-                  if (draw) drawing() else typography(),
-                  const SizedBox(height: 12),
-                  Text(
-                    draw
-                        ? tr(
-                            'ลายมือจะแสดงใต้ข้อความ',
-                            'Handwriting appears below the text',
-                          )
-                        : tr(
-                            'ใช้รูปแบบเดียวกับข้อความทั้งใบ',
-                            'Formatting applies to the entire note',
-                          ),
-                    textAlign: TextAlign.center,
+                ),
+              SegmentedButton<bool>(
+                segments: [
+                  ButtonSegment(
+                    value: false,
+                    label: Text(tr('พิมพ์', 'Type')),
+                    icon: Icon(Icons.text_fields),
+                  ),
+                  ButtonSegment(
+                    value: true,
+                    label: Text(tr('ลายมือ', 'Draw')),
+                    icon: Icon(Icons.draw_outlined),
                   ),
                 ],
+                selected: {draw},
+                onSelectionChanged: (v) {
+                  FocusScope.of(context).unfocus();
+                  setState(() {
+                    pointer = null;
+                    draw = v.single;
+                  });
+                },
               ),
-            ),
+              const SizedBox(height: 12),
+              if (draw) drawing() else typography(),
+              const SizedBox(height: 12),
+            ],
+            preview: draw ? Center(child: pad()) : Center(child: noteField()),
+            after: [
+              const SizedBox(height: 12),
+              Text(
+                draw
+                    ? tr(
+                        'ลายมือจะแสดงใต้ข้อความ',
+                        'Handwriting appears below the text',
+                      )
+                    : tr(
+                        'ใช้รูปแบบเดียวกับข้อความทั้งใบ',
+                        'Formatting applies to the entire note',
+                      ),
+                textAlign: TextAlign.center,
+              ),
+            ],
           ),
         ),
       ),
+    ),
+  );
+}
+
+/// Keep each sheet mounted through the turn, including its previous side.
+class PrintSlide extends StatefulWidget {
+  const PrintSlide({super.key, required this.index, required this.child});
+  final int index;
+  final Widget child;
+  @override
+  State<PrintSlide> createState() => _PrintSlideState();
+}
+
+class _PrintSlideState extends State<PrintSlide>
+    with SingleTickerProviderStateMixin {
+  late final motion =
+      AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 340),
+        value: 1,
+      )..addStatusListener((s) {
+        if (s == AnimationStatus.completed && mounted) {
+          setState(() => previous = null);
+        }
+      });
+  PrintSlide? previous;
+
+  @override
+  void didUpdateWidget(PrintSlide oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index == widget.index) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      previous = null;
+      motion.value = 1;
+      return;
+    }
+    previous = oldWidget;
+    motion.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    motion.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ClipRect(
+    child: AnimatedBuilder(
+      animation: motion,
+      builder: (context, _) {
+        final old = previous;
+        final direction = old == null || old.index < widget.index ? 1.0 : -1.0;
+        final t = Curves.easeOutCubic.transform(motion.value);
+        return Stack(
+          fit: StackFit.passthrough,
+          alignment: Alignment.center,
+          children: [
+            if (old != null)
+              FractionalTranslation(
+                key: ValueKey(old.index),
+                translation: Offset(-direction * t * 1.03, 0),
+                child: ExcludeSemantics(child: IgnorePointer(child: old.child)),
+              ),
+            FractionalTranslation(
+              key: ValueKey(widget.index),
+              translation: Offset(direction * (1 - t) * 1.03, 0),
+              child: ExcludeSemantics(
+                excluding: false,
+                child: IgnorePointer(ignoring: false, child: widget.child),
+              ),
+            ),
+          ],
+        );
+      },
     ),
   );
 }
@@ -567,20 +645,261 @@ class FullPrint extends StatefulWidget {
     required this.front,
     required this.back,
     required this.showBack,
+    required this.index,
+    required this.count,
+    required this.frame,
     this.step,
   });
   final Widget front, back;
   final bool showBack;
+  final int index, count, frame;
   final ValueChanged<int>? step;
   @override
   State<FullPrint> createState() => _FullPrintState();
 }
 
 class _FullPrintState extends State<FullPrint> {
+  static const cream = Color(0xffffeed3);
+  static const amber = Color(0xffffbd73);
   late bool back = widget.showBack;
+  bool controls = true;
+
+  @override
+  void didUpdateWidget(FullPrint oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index != widget.index) back = widget.showBack;
+  }
+
+  void flip() => setState(() => back = !back);
+
+  @override
+  Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).height < 460;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final duration = reduced
+        ? Duration.zero
+        : const Duration(milliseconds: 200);
+    final counter = '${widget.index + 1} / ${widget.count}';
+    final frame = widget.frame.toString().padLeft(2, '0');
+    Widget button(String label, IconData icon, VoidCallback? action) =>
+        IconButton(
+          tooltip: label,
+          onPressed: action,
+          color: cream,
+          disabledColor: const Color(0xff736d61),
+          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+          icon: Icon(icon),
+        );
+    return Scaffold(
+      backgroundColor: const Color(0xff101815),
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: RadialGradient(
+            radius: 1,
+            colors: [Color(0xff324238), Color(0xff0b110f)],
+          ),
+        ),
+        child: SafeArea(
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: AnimatedPadding(
+                  duration: duration,
+                  padding: !controls
+                      ? EdgeInsets.zero
+                      : compact
+                      ? const EdgeInsets.symmetric(horizontal: 60)
+                      : const EdgeInsets.fromLTRB(10, 66, 10, 90),
+                  child: PrintSlide(
+                    index: widget.index,
+                    child: _FullSheet(
+                      front: widget.front,
+                      reverse: widget.back,
+                      back: back,
+                      controls: controls,
+                      flip: flip,
+                      step: widget.step,
+                      toggle: () => setState(() => controls = !controls),
+                    ),
+                  ),
+                ),
+              ),
+              if (controls)
+                Positioned(
+                  left: 6,
+                  top: 6,
+                  right: compact ? null : 14,
+                  child: compact
+                      ? button(
+                          tr('ออกจากเต็มจอ', 'Exit full screen'),
+                          Icons.close,
+                          () => Navigator.pop(context),
+                        )
+                      : Row(
+                          children: [
+                            button(
+                              tr('ออกจากเต็มจอ', 'Exit full screen'),
+                              Icons.close,
+                              () => Navigator.pop(context),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                tr('เฟรม $frame', 'FRAME $frame'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: amber,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 1.4,
+                                ),
+                              ),
+                            ),
+                            Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                counter,
+                                style: const TextStyle(
+                                  color: cream,
+                                  fontFamily: 'monospace',
+                                  fontSize: 15,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+              if (controls && compact)
+                Positioned(
+                  right: 6,
+                  bottom: 6,
+                  child: button(
+                    back
+                        ? tr('ดูด้านหน้า', 'Show front')
+                        : tr('พลิกด้านหลัง', 'Flip over'),
+                    Icons.flip,
+                    flip,
+                  ),
+                ),
+              if (controls && compact)
+                Positioned.fill(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: button(
+                      tr('ใบก่อนหน้า', 'Previous print'),
+                      Icons.chevron_left,
+                      widget.index == 0 ? null : () => widget.step?.call(-1),
+                    ),
+                  ),
+                ),
+              if (controls && compact)
+                Positioned.fill(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: button(
+                      tr('ใบถัดไป', 'Next print'),
+                      Icons.chevron_right,
+                      widget.index + 1 == widget.count
+                          ? null
+                          : () => widget.step?.call(1),
+                    ),
+                  ),
+                ),
+              if (controls && !compact)
+                Positioned(
+                  bottom: 16,
+                  left: 16,
+                  right: 16,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      button(
+                        tr('ใบก่อนหน้า', 'Previous print'),
+                        Icons.chevron_left,
+                        widget.index == 0 ? null : () => widget.step?.call(-1),
+                      ),
+                      Flexible(
+                        child: Material(
+                          color: cream,
+                          borderRadius: BorderRadius.circular(30),
+                          child: InkWell(
+                            onTap: flip,
+                            borderRadius: BorderRadius.circular(30),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 13,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.flip,
+                                    color: Color(0xff22463b),
+                                    size: 21,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Text(
+                                      back
+                                          ? tr('ดูด้านหน้า', 'Show front')
+                                          : tr('พลิกด้านหลัง', 'Flip over'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Color(0xff22463b),
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      button(
+                        tr('ใบถัดไป', 'Next print'),
+                        Icons.chevron_right,
+                        widget.index + 1 == widget.count
+                            ? null
+                            : () => widget.step?.call(1),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FullSheet extends StatefulWidget {
+  const _FullSheet({
+    required this.front,
+    required this.reverse,
+    required this.back,
+    required this.controls,
+    required this.flip,
+    required this.step,
+    required this.toggle,
+  });
+  final Widget front, reverse;
+  final bool back, controls;
+  final VoidCallback flip, toggle;
+  final ValueChanged<int>? step;
+  @override
+  State<_FullSheet> createState() => _FullSheetState();
+}
+
+class _FullSheetState extends State<_FullSheet> {
   final zoom = TransformationController();
   Offset? start;
   int pointers = 0;
+  bool get swipeable => widget.back || zoom.value.getMaxScaleOnAxis() <= 1.01;
   @override
   void dispose() {
     zoom.dispose();
@@ -588,93 +907,66 @@ class _FullPrintState extends State<FullPrint> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Colors.black,
-    body: SafeArea(
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: Listener(
-              onPointerDown: (e) {
-                pointers++;
-                start =
-                    pointers == 1 &&
-                        (back || zoom.value.getMaxScaleOnAxis() <= 1.01)
-                    ? e.position
-                    : null;
-              },
-              onPointerCancel: (_) {
-                pointers--;
-                start = null;
-              },
-              onPointerUp: (e) {
-                pointers--;
-                if (start == null) return;
-                final d = e.position - start!;
-                start = null;
-                if (d.dx.abs() > 55 &&
-                    d.dx.abs() > d.dy.abs() * 1.5 &&
-                    (back || zoom.value.getMaxScaleOnAxis() <= 1.01)) {
-                  widget.step?.call(d.dx < 0 ? 1 : -1);
-                }
-              },
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onDoubleTap: () => setState(() => back = !back),
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(
-                    begin: widget.showBack ? 1.0 : 0.0,
-                    end: back ? 1.0 : 0.0,
-                  ),
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 460),
-                  builder: (context, t, child) => Transform(
-                    alignment: Alignment.center,
-                    transform: Matrix4.identity()
-                      ..setEntry(3, 2, .0009)
-                      ..rotateY((t < .5 ? t : t - 1) * pi),
-                    child: t < .5
-                        ? InteractiveViewer(
-                            transformationController: zoom,
-                            maxScale: 5,
-                            child: Center(child: widget.front),
-                          )
-                        : Padding(
-                            padding: const EdgeInsets.fromLTRB(14, 58, 14, 74),
-                            child: widget.back,
-                          ),
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: (e) {
+      pointers++;
+      start = pointers == 1 && swipeable ? e.position : null;
+    },
+    onPointerCancel: (_) {
+      pointers--;
+      start = null;
+    },
+    onPointerUp: (e) {
+      pointers--;
+      if (start == null) return;
+      final d = e.position - start!;
+      start = null;
+      if (d.dx.abs() > 55 && d.dx.abs() > d.dy.abs() * 1.5 && swipeable) {
+        widget.step?.call(d.dx < 0 ? 1 : -1);
+      }
+    },
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: widget.toggle,
+      onDoubleTap: widget.flip,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: widget.back ? 1.0 : 0.0),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 400),
+        curve: Curves.easeInOut,
+        builder: (context, t, _) => Transform(
+          alignment: Alignment.center,
+          transform: Matrix4.identity()
+            ..setEntry(3, 2, .0009)
+            ..rotateY((t < .5 ? t : t - 1) * pi),
+          child: t < .5
+              ? InteractiveViewer(
+                  transformationController: zoom,
+                  maxScale: 5,
+                  child: Center(child: widget.front),
+                )
+              : Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 720),
+                    child: AspectRatio(
+                      aspectRatio: .82,
+                      child: DecoratedBox(
+                        decoration: const BoxDecoration(
+                          color: _page,
+                          boxShadow: [
+                            BoxShadow(color: Colors.black54, blurRadius: 24),
+                          ],
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: widget.reverse,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-          ),
-          Positioned(
-            top: 6,
-            left: 8,
-            child: IconButton.filled(
-              tooltip: tr('ออกจากเต็มจอ', 'Exit full screen'),
-              onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.close),
-            ),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 12,
-            child: Center(
-              child: FilledButton.icon(
-                onPressed: () => setState(() => back = !back),
-                icon: const Icon(Icons.flip),
-                label: Text(
-                  back
-                      ? tr('ดูด้านหน้า', 'Show front')
-                      : tr('พลิกด้านหลัง', 'Flip over'),
-                ),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     ),
   );

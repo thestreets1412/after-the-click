@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'lab.dart';
 import 'language.dart';
+import 'photo_desk.dart';
 import 'print_viewer.dart';
 
 typedef _Pick = ({AlbumInfo album, AlbumPrintInfo item});
@@ -211,7 +212,7 @@ class _DailyPrintState extends State<_DailyPrint> {
     body: SafeArea(
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 470),
+          constraints: const BoxConstraints(maxWidth: 1100),
           child: FutureBuilder<List<_Pick>>(
             future: picks,
             builder: (context, snapshot) {
@@ -231,59 +232,61 @@ class _DailyPrintState extends State<_DailyPrint> {
                 );
               }
               final pick = entries[index % entries.length];
-              return SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  children: [
-                    Transform.rotate(
-                      angle: -0.028,
-                      child: Material(
-                        color: const Color(0xfffffbef),
-                        elevation: 4,
-                        child: InkWell(
-                          onTap: () => _view(pick),
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 12, 12, 22),
-                            child: Column(
-                              children: [
-                                AspectRatio(
-                                  aspectRatio: 1,
-                                  child: _Photo(
-                                    key: ValueKey(pick.item.print.id),
-                                    lab: widget.lab,
-                                    id: pick.item.print.id,
-                                  ),
+              return PhotoDesk(
+                maxWidth: 470,
+                scrollPreview: true,
+                preview: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Transform.rotate(
+                    angle: -0.028,
+                    child: Material(
+                      color: const Color(0xfffffbef),
+                      elevation: 4,
+                      child: InkWell(
+                        onTap: () => _view(pick),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 12, 12, 22),
+                          child: Column(
+                            children: [
+                              AspectRatio(
+                                aspectRatio: 1,
+                                child: _Photo(
+                                  key: ValueKey(pick.item.print.id),
+                                  lab: widget.lab,
+                                  id: pick.item.print.id,
                                 ),
-                                const SizedBox(height: 16),
-                                Text(
-                                  pick.album.title,
-                                  textAlign: TextAlign.center,
-                                  style: Theme.of(context).textTheme.titleLarge,
-                                ),
-                              ],
-                            ),
+                              ),
+                              const SizedBox(height: 16),
+                              Text(
+                                pick.album.title,
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
+                            ],
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 26),
-                    Text(
-                      tr(
-                        'แตะรูปเพื่อเปิดดูทั้งสองด้าน',
-                        'Tap the print to see both sides.',
+                  ),
+                ),
+                after: [
+                  const SizedBox(height: 26),
+                  Text(
+                    tr(
+                      'แตะรูปเพื่อเปิดดูทั้งสองด้าน',
+                      'Tap the print to see both sides.',
+                    ),
+                  ),
+                  if (entries.length > 1)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.arrow_forward),
+                        label: Text(tr('ดูอีกใบ', 'Another print')),
+                        onPressed: () => setState(() => index++),
                       ),
                     ),
-                    if (entries.length > 1)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 16),
-                        child: OutlinedButton.icon(
-                          icon: const Icon(Icons.arrow_forward),
-                          label: Text(tr('ดูอีกใบ', 'Another print')),
-                          onPressed: () => setState(() => index++),
-                        ),
-                      ),
-                  ],
-                ),
+                ],
               );
             },
           ),

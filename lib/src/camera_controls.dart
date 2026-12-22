@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'film.dart';
 import 'postcard.dart';
+import 'studio_sheet.dart';
 
 const ink = Color(0xff292621),
     paper = Color(0xfffbefdc),
@@ -14,6 +15,70 @@ const imprint = TextStyle(
   fontWeight: FontWeight.bold,
   letterSpacing: 1.4,
 );
+
+const pocketGreen = Color(0xff174d43);
+
+/// The motorized compact has a recessed frame window and a striped nameplate.
+class PocketMeter extends StatelessWidget {
+  const PocketMeter(this.count, {super.key});
+  final int count;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(8),
+      gradient: const LinearGradient(
+        colors: [pocketGreen, Color(0xff133b35)],
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+      ),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 12),
+      child: Row(
+        children: [
+          for (final shade in const [0xffef5a43, 0xfffa9837, 0xffffda74])
+            Container(width: 5, height: 19, color: Color(shade)),
+          const SizedBox(width: 9),
+          const Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'Pocket 90',
+                  style: TextStyle(
+                    color: paper,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                    fontStyle: FontStyle.italic,
+                    letterSpacing: 1.1,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Semantics(
+            liveRegion: true,
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xffced4a9),
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: const Color(0xff102e23), width: 2),
+              ),
+              child: Text(
+                '$count/12',
+                style: imprint.copyWith(fontSize: 16, color: ink),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
 
 class FrameMeter extends StatelessWidget {
   const FrameMeter(this.count, {super.key});
@@ -65,8 +130,14 @@ class FrameMeter extends StatelessWidget {
 }
 
 class ReleaseButton extends StatelessWidget {
-  const ReleaseButton({super.key, required this.wind, required this.action});
+  const ReleaseButton({
+    super.key,
+    required this.wind,
+    required this.action,
+    this.pocket = false,
+  });
   final bool wind;
+  final bool pocket;
   final VoidCallback? action;
 
   @override
@@ -78,7 +149,7 @@ class ReleaseButton extends StatelessWidget {
       padding: const EdgeInsets.all(7),
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: ink, width: 2),
+        border: Border.all(color: pocket ? pocketGreen : ink, width: 2),
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -102,6 +173,8 @@ class ReleaseButton extends StatelessWidget {
             ? const Color(0xff877d69)
             : wind
             ? ink
+            : pocket
+            ? const Color(0xffc83122)
             : rust,
         shape: const CircleBorder(),
         clipBehavior: Clip.antiAlias,
@@ -181,80 +254,122 @@ class FinderMarks extends CustomPainter {
   bool shouldRepaint(FinderMarks oldDelegate) => grid != oldDelegate.grid;
 }
 
-Future<Film?> pickFilm(BuildContext context, Film current) =>
-    showModalBottomSheet<Film>(
-      context: context,
-      backgroundColor: paper,
-      showDragHandle: true,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (context) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 22),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                tr('เลือกโทนฟิล์ม', 'Choose film tone'),
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-              ),
-              Text(
-                tr(
-                  'ใช้ตั้งแต่รูปถัดไป เปลี่ยนได้ก่อนถ่ายเท่านั้น',
-                  'Applies from your next shot. Choose before shooting.',
-                ),
-              ),
-              const SizedBox(height: 12),
-              for (final film in Film.values)
-                InkWell(
-                  onTap: () => Navigator.pop(context, film),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    child: Row(
-                      children: [
-                        ColorFiltered(
-                          colorFilter: ColorFilter.matrix(
-                            FilmLook(film).matrix,
-                          ),
-                          child: const CustomPaint(
-                            size: Size(86, 58),
-                            painter: Postcard(camera: false),
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                film.name,
-                                style: TextStyle(
-                                  fontFamily: 'serif',
-                                  color: Color(film.ink),
-                                  fontSize: 19,
-                                  fontWeight: FontWeight.bold,
+Future<Film?> pickFilm(BuildContext context, Film current) => studioSheet<Film>(
+  context,
+  title: tr('เลือกโทนฟิล์ม', 'Choose film tone'),
+  icon: Icons.local_movies_outlined,
+  content: (sheet) => [
+    Text(
+      tr(
+        'ใช้ตั้งแต่รูปถัดไป เปลี่ยนได้ก่อนถ่ายเท่านั้น',
+        'Applies from your next shot. Choose before shooting.',
+      ),
+    ),
+
+    const SizedBox(height: 12),
+    LayoutBuilder(
+      builder: (_, bounds) {
+        final pair =
+            bounds.maxWidth >= 450 &&
+            MediaQuery.textScalerOf(sheet).scale(16) <= 18;
+        return Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final film in Film.standard)
+              SizedBox(
+                width: pair ? (bounds.maxWidth - 10) / 2 : bounds.maxWidth,
+                child: Semantics(
+                  selected: film == current,
+                  button: true,
+                  child: Material(
+                    color: film == current
+                        ? studioPetrol
+                        : const Color(0xfffffcf4),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      side: BorderSide(
+                        color: film == current
+                            ? studioPetrol
+                            : const Color(0xffd6c5a7),
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => Navigator.pop(sheet, film),
+                      child: Padding(
+                        padding: const EdgeInsets.all(9),
+                        child: Row(
+                          children: [
+                            Stack(
+                              children: [
+                                ColorFiltered(
+                                  colorFilter: ColorFilter.matrix(
+                                    FilmLook(film).matrix,
+                                  ),
+                                  child: CustomPaint(
+                                    size: pair
+                                        ? const Size(64, 44)
+                                        : const Size(86, 58),
+                                    painter: const Postcard(camera: false),
+                                  ),
                                 ),
+                                if (film == current)
+                                  const Positioned(
+                                    bottom: 0,
+                                    right: 0,
+                                    child: ColoredBox(
+                                      color: studioPetrol,
+                                      child: Icon(
+                                        Icons.check,
+                                        color: studioCream,
+                                        size: 18,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    film.name,
+                                    style: TextStyle(
+                                      fontFamily: 'serif',
+                                      color: film == current
+                                          ? studioCream
+                                          : Color(film.ink),
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 17,
+                                    ),
+                                  ),
+                                  Text(
+                                    film.description,
+                                    style: TextStyle(
+                                      color: film == current
+                                          ? studioCream
+                                          : ink,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              Text(film.description),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
-                        Icon(
-                          film == current
-                              ? Icons.check_circle
-                              : Icons.radio_button_unchecked,
-                          color: film == current ? rust : ink,
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-            ],
-          ),
-        ),
-      ),
-    );
+              ),
+          ],
+        );
+      },
+    ),
+  ],
+);
 
 class SpotMark extends CustomPainter {
   const SpotMark(this.point);
@@ -298,25 +413,31 @@ class LensRing extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          TextButton(
-            onPressed: !enabled
-                ? null
-                : value != null
-                ? reset
-                : manual
-                ? () => change(.5)
-                : reset,
-            style: TextButton.styleFrom(foregroundColor: paper),
-            child: Text(
-              value != null
-                  ? tr('กลับ AF', 'Use AF')
+          Flexible(
+            child: TextButton(
+              onPressed: !enabled
+                  ? null
+                  : value != null
+                  ? reset
                   : manual
-                  ? 'AF  /  MF'
-                  : tr('AF · แตะเพื่อโฟกัส', 'AF · Tap to focus'),
+                  ? () => change(.5)
+                  : reset,
+              style: TextButton.styleFrom(foregroundColor: paper),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  value != null
+                      ? tr('กลับ AF', 'Use AF')
+                      : manual
+                      ? 'AF  /  MF'
+                      : tr('AF · แตะเพื่อโฟกัส', 'AF · Tap to focus'),
+                ),
+              ),
             ),
           ),
           if (value != null)
             Expanded(
+              flex: 2,
               child: LayoutBuilder(
                 builder: (context, box) => Column(
                   mainAxisSize: MainAxisSize.min,
@@ -324,13 +445,23 @@ class LensRing extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          tr('ใกล้', 'Near'),
-                          style: const TextStyle(color: paper),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              tr('ใกล้', 'Near'),
+                              style: const TextStyle(color: paper),
+                            ),
+                          ),
                         ),
-                        Text(
-                          tr('ไกล  ', 'Far  '),
-                          style: const TextStyle(color: paper),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              tr('ไกล  ', 'Far  '),
+                              style: const TextStyle(color: paper),
+                            ),
+                          ),
                         ),
                       ],
                     ),

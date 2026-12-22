@@ -79,6 +79,17 @@ void main() {
         await t.tap(find.byKey(ValueKey('proof-$i')));
         await t.pump();
       }
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(720, 320);
+      addTearDown(t.view.reset);
+      await t.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('อัดเพิ่ม 2 ใบ'),
+        ),
+        findsOneWidget,
+      );
       await t.tap(find.text('อัดเพิ่ม 2 ใบ'));
       await t.pump();
       await t.pump(const Duration(milliseconds: 500));

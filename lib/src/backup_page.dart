@@ -1,6 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_file_dialog/flutter_file_dialog.dart';
+
+import 'studio_panels.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as path;
 
@@ -142,9 +145,8 @@ class _BackupPageState extends State<BackupPage> {
     child: Scaffold(
       appBar: AppBar(title: Text(tr('สำรองและกู้คืน', 'Backup & restore'))),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
+        child: StudioPanels(
+          summary: [
             SegmentedButton<bool>(
               segments: [
                 ButtonSegment(
@@ -185,7 +187,8 @@ class _BackupPageState extends State<BackupPage> {
                 'Bluetooth pairing and transfer history stay on the original device. An older backup on a new device may bring back prints you gave away.',
               ),
             ),
-            const SizedBox(height: 20),
+          ],
+          actions: [
             for (final field in [password, if (!restore) confirm])
               Padding(
                 padding: const EdgeInsets.only(bottom: 16),
@@ -196,7 +199,6 @@ class _BackupPageState extends State<BackupPage> {
                   autocorrect: false,
                   enableSuggestions: false,
                   decoration: InputDecoration(
-                    border: const OutlineInputBorder(),
                     labelText: field == confirm
                         ? tr('ยืนยันรหัสผ่าน', 'Confirm password')
                         : tr('รหัสผ่าน', 'Password'),

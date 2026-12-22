@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'studio_panels.dart';
 import 'lab.dart';
 import 'language.dart';
 
@@ -46,7 +47,7 @@ class _StoragePageState extends State<StoragePage> {
     body: SafeArea(
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
+          constraints: const BoxConstraints(maxWidth: 980),
           child: FutureBuilder<StorageUsage>(
             future: usage,
             builder: (context, snapshot) {
@@ -90,9 +91,8 @@ class _StoragePageState extends State<StoragePage> {
         const Color(0xffab7827),
       ),
     ];
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
+    return StudioPanels(
+      summary: [
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
@@ -132,7 +132,8 @@ class _StoragePageState extends State<StoragePage> {
             ),
           ),
         ),
-        const SizedBox(height: 24),
+      ],
+      actions: [
         Text(
           '${tr("คลังรูป", "Photo library")} · ${_size(data.libraryBytes)}',
           style: Theme.of(context).textTheme.titleLarge,
